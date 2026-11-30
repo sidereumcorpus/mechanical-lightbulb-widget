@@ -15,6 +15,7 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 .note{font-size:.875rem;opacity:.85}section[hidden]{display:none}nav{margin:16px 0}a{color:var(--accent)}
 .warn{font-size:.875rem;border:1px solid var(--glow);border-radius:8px;padding:8px 12px;margin-top:20px}
 .view-switch{margin:20px 0 0;padding:0;border:0}
+.view-switch[hidden]{display:none}
 .view-switch legend{font-size:.875rem;font-weight:650;margin-bottom:5px}
 .report-intro{max-width:70ch}
 [data-view="all"]{max-width:1500px;padding-inline:clamp(16px,3vw,44px)}
@@ -152,7 +153,14 @@ let stage=0,line=1;
 const names=['Move','Charge','Accelerate','Collide','Emit','Zoom out'];
 const nav=document.querySelector('nav'), report=document.querySelector('main');
 const panels=[...document.querySelectorAll('#widgets > section')];
-let all=matchMedia('(min-width: 1000px)').matches;
+const mobileBrowser=navigator.userAgentData?.mobile===true
+ || /Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(navigator.userAgent)
+ || (/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);
+const narrowTouch=matchMedia('(max-width: 999px) and (pointer: coarse)');
+const desktopWidth=matchMedia('(min-width: 1000px)');
+const focusOnly=()=>mobileBrowser||narrowTouch.matches;
+let all=!focusOnly()&&desktopWidth.matches;
+narrowTouch.addEventListener('change',()=>{if(focusOnly())all=false;updateView()});
 names.forEach((name,i)=>{
  const button=document.createElement('button');
  button.type='button'; button.textContent=(i+1)+' · '+name;
@@ -162,6 +170,9 @@ names.forEach((name,i)=>{
  nav.append(button);
 });
 function updateView(){
+ const restricted=focusOnly();
+ if(restricted)all=false;
+ report.querySelector('.view-switch').hidden=restricted;
  report.dataset.view=all?'all':'single';
  $('viewAll').setAttribute('aria-pressed',String(all));
  $('viewSingle').setAttribute('aria-pressed',String(!all));
@@ -181,7 +192,7 @@ function go(i,focusPanel=false){
   target.scrollIntoView({block:'nearest'});
  }
 }
-$('viewAll').onclick=()=>{const changed=!all;all=true;updateView();if(changed)previewOverview()};
+$('viewAll').onclick=()=>{if(focusOnly())return;const changed=!all;all=true;updateView();if(changed)previewOverview()};
 $('viewSingle').onclick=()=>{all=false;clearInterval(rocking);updateView()};
 const overviewLabels=[
  ['The rocking tube','Drag to rock the tube and watch the discharge unfold.'],
