@@ -33,7 +33,7 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 [data-view="all"] .overview-cue,[data-view="all"] .overview-title{display:block}
 [data-view="all"] .widgets section > h2{display:none}
 [data-view="all"] .widgets section{border-top:0;padding-bottom:0}
-[data-view="all"] .widgets{margin-top:24px;grid-template-columns:minmax(0,1fr) minmax(0,1.75fr) minmax(0,1fr);grid-template-areas:"charge tube accelerate" "collide tube emit" ". budget .";gap:16px 26px}
+[data-view="all"] .widgets{margin-top:24px;grid-template-columns:minmax(0,1fr) minmax(0,1.75fr) minmax(0,1fr);grid-template-areas:". budget ." "charge tube accelerate" "collide tube emit";gap:16px 26px}
 [data-view="all"] [data-s="0"]{grid-area:tube;align-self:center}
 [data-view="all"] [data-s="1"]{grid-area:charge}
 [data-view="all"] [data-s="2"]{grid-area:accelerate}
@@ -44,8 +44,8 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 [data-view="all"] #s0{max-height:none;outline:1px solid var(--edge);touch-action:none!important;cursor:grab}
 .overview-title{font-weight:650;margin:0}
 .overview-cue{font-size:.875rem;color:var(--accent)}
-@media(max-width:1000px){[data-view="all"] .widgets{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"tube tube" "charge accelerate" "collide emit" "budget budget"}}
-@media(max-width:540px){[data-view="all"] .widgets{grid-template-columns:minmax(0,1fr);grid-template-areas:"tube" "charge" "accelerate" "collide" "emit" "budget"}}
+@media(max-width:1000px){[data-view="all"] .widgets{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"budget budget" "tube tube" "charge accelerate" "collide emit"}}
+@media(max-width:540px){[data-view="all"] .widgets{grid-template-columns:minmax(0,1fr);grid-template-areas:"budget" "tube" "charge" "accelerate" "collide" "emit"}}
 #overviewControls{display:none}
 [data-view="all"] #overviewControls{display:inline-block}
 [data-view="all"] #experiment-1 :is(#tilt,#rock,#reset0,#neonAdditive,#emitter),
@@ -55,6 +55,11 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 [data-view="all"][data-controls="true"] .widgets section:not([data-s="0"]) :is(button,input,select,label){display:revert}
 [data-view="all"][data-controls="true"] .widgets section:not([data-s="0"]) > .row{display:flex}
 [data-view="all"]:not([data-controls="true"]) label[for="tilt"] output{display:none}
+#spectrometer{display:none}
+[data-view="all"] #spectrometer{display:block}
+[data-view="all"] #spectrometer label,[data-view="all"] #detectorDistance{display:block}
+[data-view="all"] #s5{display:none}
+[data-view="all"] #spectrum .svg-number{display:inline}
 </style></head><body><main>
 <h1>The mechanical lightbulb</h1>
 <p class="report-intro">Slosh liquid mercury in a sealed glass tube containing mercury vapor and added low-pressure neon and it flashes, with no battery. Follow the energy from your hand to a photon, and test each step with numbers.</p>
@@ -129,6 +134,7 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 <label for="ne">Electrons per discharge: <output id="neOut"></output></label><input id="ne" type="range" min="5" max="11" step="0.5" value="8">
 <label for="dv">Voltage they cross: <output id="dvOut"></output></label><input id="dv" type="range" min="50" max="1000" step="10" value="300">
 <label for="eta">Fraction of energy emerging as visible photons: <output id="etaOut"></output></label><input id="eta" type="range" min="0.1" max="20" step="0.1" value="2">
+<div id="spectrometer"><svg id="spectrum" viewBox="0 0 360 150" role="img" aria-label="Simulated detector photon counts by wavelength"></svg><label for="detectorDistance">Detector above tube clearance: <output id="detectorOut">10 cm</output></label><input id="detectorDistance" type="range" min="1" max="30" value="10"><small>Counts of simulated packets crossing the dashed plane since reset. Distance and ray paths are schematic.</small></div>
 <svg id="s5" viewBox="0 0 360 155" role="img" aria-label="Estimated energy split between visible light and other channels"></svg><div class="readout" id="r5" aria-live="polite"></div>
 <p>The chain: <b>mechanical work → separated charge → electron kinetic energy → atomic excitation → photons</b>. Most of the energy ends up elsewhere, including heat, ultraviolet and sloshing losses.</p>
 <details><summary>Predict: could the sloshing energy pay for many such flashes?</summary><p>Yes. Raising 10 g of mercury by 1 cm takes about 1 mJ, far more than the discharge energy for most settings above. Energy supply is not the bottleneck; transferring it into charge is.</p></details>
@@ -193,14 +199,14 @@ function go(i,focusPanel=false){
  }
 }
 $('viewAll').onclick=()=>{if(focusOnly())return;const changed=!all;all=true;updateView();updateDischargeBudget();if(changed)previewOverview()};
-$('viewSingle').onclick=()=>{all=false;clearInterval(rocking);updateView();updateDischargeBudget()};
+$('viewSingle').onclick=()=>{all=false;clearInterval(rocking);updateView();draw1();upd3();updateDischargeBudget()};
 const overviewLabels=[
  ['The rocking tube','Drag to rock the tube and watch the discharge unfold.'],
- ['Charge separation','↘ At the mercury–glass boundary'],
- ['Electron acceleration','↙ Across the gas gap'],
- ['Atomic excitation','↗ Where electrons strike gas atoms'],
- ['Photon emission','↖ From an excited atom in the gas'],
- ['Energy budget','↑ Across the whole discharge']
+ ['Charge separation','↘ Gap at the ring on the glass'],
+ ['Electron acceleration','Kinetic energy after each collision in the neon model. Dashed line: excitation threshold.'],
+ ['Electron collisions','↗ Same discharge as the tube. Elastic bounces precede excitation.'],
+ ['Photon emission','A downward transition releases a photon with energy equal to the level gap.'],
+ ['Spectrometer readout','↓ Visible photons crossing the detector plane']
 ];
 panels.forEach((panel,i)=>{
  const [title,cue]=overviewLabels[i];
@@ -231,8 +237,25 @@ function advance(dt){
  S.gasTime=(S.gasTime||0)+dt; const prevA=S.angle,prev=S.slope;S.angle+=(+$('tilt').value-S.angle)*Math.min(1,14*dt);
  S.v+=(36*(-Math.tan(S.angle*Math.PI/180)-S.slope)-2.1*S.v-(S.angle-prevA)/dt*.045)*dt;S.slope+=S.v*dt;
  [0,1].forEach(i=>{const sweep=(S.slope-prev)*(i?1:-1);S.q[i]=Math.min(1,Math.max(0,S.q[i]-dt*.035)+Math.abs(sweep)*1.9);
-  if(sweep>.002&&S.q[i]>.72&&!S.sparks.some(s=>s.i===i)){S.sparks.push({i,age:0});S.q[i]*=.19;S.n++;if(all&&S.n%2===1){animate(900,draw3);animate(1500,draw4)}$('follow').disabled=false;$('r0').textContent=`Discharge ${S.n}: stored charge jumps through the gas. Follow it to see how.`}});
+  if(sweep>.002&&S.q[i]>.72&&!S.sparks.some(s=>s.i===i)){S.sparks.push({i,age:0});S.q[i]*=.19;S.n++;if(all&&S.n%2===1){animate(1500,draw4)}$('follow').disabled=false;$('r0').textContent=`Discharge ${S.n}: stored charge jumps through the gas. Follow it to see how.`}});
  S.sparks.forEach(s=>s.age+=dt);S.sparks=S.sparks.filter(s=>s.age<.9)}
+const spectralLines=[
+ {nm:435.8,color:'#a996ff',label:'Hg'},
+ {nm:546.1,color:'#65ef98',label:'Hg'},
+ {nm:640.2,color:'#ffb66e',label:'Ne'}
+];
+const counts=[0,0,0];
+const detectorY=()=>-13-2.2*Number($('detectorDistance').value);
+function drawSpectrum(){
+ const axis=nm=>43+(nm-410)*282/260, top=Math.max(1,...counts);
+ const peaks=spectralLines.map(({nm,color,label},i)=>{
+  const x=axis(nm),y=106-67*counts[i]/top;
+  return `<path d="M${x} 106V${y}" stroke="${color}" stroke-width="4"/>`+txt(x,Math.min(95,y-7),String(counts[i]),'middle')+txt(x,123,label+' '+nm,'middle');
+ }).join('');
+ $('spectrum').innerHTML='<path d="M34 22V106H334" stroke="CanvasText" fill="none"/>'+txt(34,15,'Detected packets per line')+peaks+txt(184,144,'Wavelength (nm, air)','middle');
+ $('detectorOut').textContent=$('detectorDistance').value+' cm';
+}
+$('detectorDistance').oninput=()=>{counts.fill(0);for(const spark of S.sparks)spark.skipDetector=true;drawSpectrum();draw0()};
 function draw0(){
  // Solve for the surface height that preserves the level tube's liquid area.
  // The damped slope tends to -tan(angle), horizontal in room coordinates.
@@ -253,6 +276,14 @@ function draw0(){
  const height=(low+high)/2;
  const surf=x=>height+S.slope*x;
  const pts='-150 '+surf(-150)+' L 150 '+surf(150);
+ const zoomX=76, zoomY=-55, gap=Math.max(0,surf(zoomX)-zoomY);
+ const ring=all?`<circle cx="${zoomX}" cy="${zoomY}" r="7" stroke="var(--accent)" stroke-width="1.8" fill="none"/>`:'';
+ if(all){
+  const gapEnd=45+Math.min(120,gap), chargeCount=Math.ceil(S.q[1]*10);
+  $('s1').innerHTML=txt(16,22,'Glass at marked region')+`<path d="M20 45H340 M20 ${gapEnd}H340" stroke="CanvasText"/><rect x="20" y="${gapEnd}" width="320" height="${180-gapEnd}" fill="#7c929a"/>`+
+    Array.from({length:chargeCount},(_,i)=>coloredSign(35+i*30,40,'−','#55aaff')+coloredSign(35+i*30,gapEnd+13,'+','#ff555f')).join('')+
+    txt(17,196,gap===0?'Mercury touches glass':'Mercury surface below glass');
+ }
  const patch=(side,k)=>{
   const d=side?1:-1, theta=(18+7*k)*Math.PI/180;
   const gx=d*(95+47*Math.cos(theta)),gy=-5-47*Math.sin(theta),lx=d*(87-6*k);
@@ -281,6 +312,7 @@ function draw0(){
   }).join('');
  }).join('');
  let photons='';
+ let collisionView='';
  const sp=S.sparks.map(s=>{
   if(!s.origin){
    const pair=Array.from({length:9},(_,k)=>patch(s.i,k)).find(p=>p.gy<surf(p.gx)-5&&Math.abs(p.ly)<52);
@@ -288,15 +320,32 @@ function draw0(){
    s.origin=pair;
   }
   const {gx,gy,lx,ly}=s.origin, x=(gx+lx)/2,y=(gy+ly)/2;
-  if(s.age<.26)return Array.from({length:4},(_,i)=>{
-   const t=(s.age-i*.042)/.13;
-   return t>0&&t<1?`<circle class="jumping-electron" cx="${gx+(x-gx)*t}" cy="${gy+(y-gy)*t}" r="2.4" fill="#8ee6ff"/>`:'';
-  }).join('');
+  const bx=(gx+x)/2,by=(gy+y)/2;
+  const electron=age=>{
+   if(age<0||age>=.26)return '';
+   const t=age/.26,u=Math.min(1,t/.55),v=Math.max(0,(t-.55)/.45);
+   return `<circle cx="${gx+(bx-gx)*u+(x-bx)*v}" cy="${gy+(by-gy)*u+(y-by)*v-8*Math.sin(Math.PI*v)}" r="2.4" fill="#8ee6ff"/>`;
+  };
+  const emitted=s.age>=.26;
+  collisionView=txt(16,22,emitted?'Excitation · photon emitted':s.age>=.143?'Elastic scatter · no photon':'Electron approaches gas atom')+
+    `<g transform="translate(185 104) scale(2.2) translate(${-x} ${-y})"><circle cx="${bx}" cy="${by}" r="4" fill="var(--edge)"/><circle cx="${x}" cy="${y}" r="6" fill="${emitted?'var(--glow)':'var(--edge)'}"/>${electron(s.age)}${emitted?`<path d="M${x} ${y} q3 -6 6 0t6 0t6 0" stroke="${channel==='hg'?'#65ef98':'#ffb66e'}" fill="none"/>`:''}</g>`+
+    txt(16,192,'Magnified path of the same discharge electron');
+  if(!emitted)return Array.from({length:4},(_,i)=>electron(s.age-i*.042)).join('');
   const progress=(s.age-.26)/.64;
   photons+=Array.from({length:5},(_,k)=>{
    const packetColor=channel==='ne'||(channel==='mix'&&k%2===0)?'#ffb66e':k%3===1?'#a996ff':'#65ef98';
    const angle=-Math.PI*(.20+k*.15), dx=Math.cos(angle),dy=Math.sin(angle);
-   const px=x+progress*145*dx,py=y+progress*145*dy;
+   const px=x+progress*225*dx,py=y+progress*145*dy;
+   const rotation=(s.launchAngle??=S.angle)*Math.PI/180;
+   const worldY=108+Math.sin(rotation)*px+Math.cos(rotation)*py;
+   const worldX=180+Math.cos(rotation)*px-Math.sin(rotation)*py;
+   const startY=108+Math.sin(rotation)*x+Math.cos(rotation)*y;
+   s.detected??=new Set();
+   if(all&&!s.skipDetector&&startY>detectorY()&&worldY<=detectorY()&&worldX>=-53&&worldX<=413&&!s.detected.has(k)){
+    s.detected.add(k);
+    counts[packetColor==='#a996ff'?0:packetColor==='#65ef98'?1:2]++;
+    drawSpectrum();
+   }
    const halfLength=14*Math.min(1,progress*8);
    const points=Array.from({length:49},(_,j)=>{
     const u=j/48, along=(2*u-1)*halfLength;
@@ -304,11 +353,12 @@ function draw0(){
     const wave=4.2*envelope*Math.sin(6*Math.PI*u-24*progress);
     return `${(px+dx*along-dy*wave).toFixed(2)},${(py+dy*along+dx*wave).toFixed(2)}`;
    }).join(' ');
-   return `<polyline class="outgoing-photon" points="${points}" fill="none" stroke="${packetColor}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="${1-progress*.65}"/>`;
+   return `<polyline class="outgoing-photon" transform="translate(180 108) rotate(${s.launchAngle})" points="${points}" fill="none" stroke="${packetColor}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="${1-progress*.65}"/>`;
   }).join('');
   return `<circle cx="${x}" cy="${y}" r="${6+progress*15}" style="fill:var(--glow)" opacity="${.8*(1-progress)}"/>`;
  }).join('');
- $('s0').innerHTML=`<defs><clipPath id="c"><rect x="-145" y="-55" width="290" height="110" rx="50"/></clipPath></defs><g transform="translate(180 108) rotate(${S.angle})"><rect x="-145" y="-55" width="290" height="110" rx="50" style="fill:Canvas"/><g clip-path="url(#c)"><path d="M ${pts} L 150 240 H -150 Z" fill="#7c929a"/>${gas}${marks}${sp}</g><rect x="-145" y="-55" width="290" height="110" rx="50" fill="none" style="stroke:CanvasText" stroke-opacity=".48" stroke-width="2"/>${photons}</g>`+txt(12,215,hasNeon?'Gas: Hg vapor + Ne · Liquid: Hg':'Gas: Hg vapor · Liquid: Hg')+txt(348,215,'Discharges: '+S.n,'end');
+ $('s0').innerHTML=`<defs><clipPath id="c"><rect x="-145" y="-55" width="290" height="110" rx="50"/></clipPath></defs><g transform="translate(180 108) rotate(${S.angle})"><rect x="-145" y="-55" width="290" height="110" rx="50" style="fill:Canvas"/><g clip-path="url(#c)"><path d="M ${pts} L 150 240 H -150 Z" fill="#7c929a"/>${gas}${marks}${sp}${ring}</g><rect x="-145" y="-55" width="290" height="110" rx="50" fill="none" style="stroke:CanvasText" stroke-opacity=".48" stroke-width="2"/></g>${photons}${all?`<path d="M-53 ${detectorY()}H413" stroke="var(--accent)" stroke-dasharray="5 4"/>`:``}`+txt(12,215,hasNeon?'Gas: Hg vapor + Ne · Liquid: Hg':'Gas: Hg vapor · Liquid: Hg')+txt(348,215,'Discharges: '+S.n,'end');
+ if(all)$('s3').innerHTML=collisionView||txt(18,92,'Waiting for a tube discharge');
  $('tiltOut').textContent=$('tilt').value+'°'}
 function tick(now){if(!all&&stage!==0){running=false;return}const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;for(let i=0;i<6;i++)advance(dt/6);draw0();updateDischargeBudget();
  if(Math.abs(+$('tilt').value-S.angle)<.02&&Math.abs(S.v)<.01&&!S.sparks.length&&Math.abs(S.slope+Math.tan(S.angle*Math.PI/180))<.01){running=false;return}requestAnimationFrame(tick)}
@@ -324,7 +374,7 @@ $('neonAdditive').onchange=()=>{
 function wake(){if(!S)return;if(reduce){for(let i=0;i<240;i++)advance(1/120);S.sparks=[];draw0();updateDischargeBudget();return}if(!running){running=true;last=0;requestAnimationFrame(tick)}}
 $('tilt').oninput=wake;
 $('rock').onclick=()=>{clearInterval(rocking);let k=0;const flip=()=>{$('tilt').value=k%2?-20:20;wake();if(++k>5)clearInterval(rocking)};flip();rocking=setInterval(flip,900)};
-$('reset0').onclick=()=>{clearInterval(rocking);$('tilt').value=-10;reset0();updateDischargeBudget()};
+$('reset0').onclick=()=>{clearInterval(rocking);$('tilt').value=-10;counts.fill(0);drawSpectrum();reset0();updateDischargeBudget()};
 $('follow').onclick=()=>go(1,true);
 let drag;const s0=$('s0');s0.style.touchAction='pan-y';
 s0.onpointerdown=ev=>{clearInterval(rocking);drag={x:ev.clientX,t:+$('tilt').value};s0.setPointerCapture(ev.pointerId)};
@@ -410,7 +460,7 @@ function upd5(){const N=10**+$('ne').value,V=+$('dv').value,eta=$('eta').value/1
  $('r5').textContent=`Discharge energy ≈ NeV = ${(U*1e9).toPrecision(3)} nJ. Visible photons ≈ ηU/Eγ = ${(eta*U/(Eg*e)).toExponential(1)} (taking Eγ = ${Eg.toFixed(2)} eV).`}
 $('ne').oninput=$('dv').oninput=$('eta').oninput=upd5;
 
-reset0();draw1();sim();upd3();upd4();upd5();go(0);previewOverview();
+reset0();draw1();sim();upd3();upd4();upd5();drawSpectrum();go(0);previewOverview();
 })();
 </script></body></html>
 
