@@ -192,8 +192,8 @@ function go(i,focusPanel=false){
   target.scrollIntoView({block:'nearest'});
  }
 }
-$('viewAll').onclick=()=>{if(focusOnly())return;const changed=!all;all=true;updateView();if(changed)previewOverview()};
-$('viewSingle').onclick=()=>{all=false;clearInterval(rocking);updateView()};
+$('viewAll').onclick=()=>{if(focusOnly())return;const changed=!all;all=true;updateView();updateDischargeBudget();if(changed)previewOverview()};
+$('viewSingle').onclick=()=>{all=false;clearInterval(rocking);updateView();updateDischargeBudget()};
 const overviewLabels=[
  ['The rocking tube','Drag to rock the tube and watch the discharge unfold.'],
  ['Charge separation','↘ At the mercury–glass boundary'],
@@ -310,7 +310,7 @@ function draw0(){
  }).join('');
  $('s0').innerHTML=`<defs><clipPath id="c"><rect x="-145" y="-55" width="290" height="110" rx="50"/></clipPath></defs><g transform="translate(180 108) rotate(${S.angle})"><rect x="-145" y="-55" width="290" height="110" rx="50" style="fill:Canvas"/><g clip-path="url(#c)"><path d="M ${pts} L 150 240 H -150 Z" fill="#7c929a"/>${gas}${marks}${sp}</g><rect x="-145" y="-55" width="290" height="110" rx="50" fill="none" style="stroke:CanvasText" stroke-opacity=".48" stroke-width="2"/>${photons}</g>`+txt(12,215,hasNeon?'Gas: Hg vapor + Ne · Liquid: Hg':'Gas: Hg vapor · Liquid: Hg')+txt(348,215,'Discharges: '+S.n,'end');
  $('tiltOut').textContent=$('tilt').value+'°'}
-function tick(now){if(!all&&stage!==0){running=false;return}const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;for(let i=0;i<6;i++)advance(dt/6);draw0();
+function tick(now){if(!all&&stage!==0){running=false;return}const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;for(let i=0;i<6;i++)advance(dt/6);draw0();updateDischargeBudget();
  if(Math.abs(+$('tilt').value-S.angle)<.02&&Math.abs(S.v)<.01&&!S.sparks.length&&Math.abs(S.slope+Math.tan(S.angle*Math.PI/180))<.01){running=false;return}requestAnimationFrame(tick)}
 document.getElementById('emitter').onchange=()=>{if(S)draw0()};
 $('neonAdditive').onchange=()=>{
@@ -321,10 +321,10 @@ $('neonAdditive').onchange=()=>{
  $('neLegend').style.opacity=added?'1':'.4';
  if(S)draw0();
 };
-function wake(){if(!S)return;if(reduce){for(let i=0;i<240;i++)advance(1/120);S.sparks=[];draw0();return}if(!running){running=true;last=0;requestAnimationFrame(tick)}}
+function wake(){if(!S)return;if(reduce){for(let i=0;i<240;i++)advance(1/120);S.sparks=[];draw0();updateDischargeBudget();return}if(!running){running=true;last=0;requestAnimationFrame(tick)}}
 $('tilt').oninput=wake;
 $('rock').onclick=()=>{clearInterval(rocking);let k=0;const flip=()=>{$('tilt').value=k%2?-20:20;wake();if(++k>5)clearInterval(rocking)};flip();rocking=setInterval(flip,900)};
-$('reset0').onclick=()=>{clearInterval(rocking);$('tilt').value=-10;reset0()};
+$('reset0').onclick=()=>{clearInterval(rocking);$('tilt').value=-10;reset0();updateDischargeBudget()};
 $('follow').onclick=()=>go(1,true);
 let drag;const s0=$('s0');s0.style.touchAction='pan-y';
 s0.onpointerdown=ev=>{clearInterval(rocking);drag={x:ev.clientX,t:+$('tilt').value};s0.setPointerCapture(ev.pointerId)};
@@ -388,13 +388,24 @@ $('emit').onclick=()=>animate(1800,draw4);
 document.querySelectorAll('select.line').forEach(s=>{lines.forEach((l,i)=>s.add(new Option(l.n,i)));s.value=line;s.onchange=()=>{line=+s.value;document.querySelectorAll('select.line').forEach(o=>o.value=line);upd3();upd4()}});
 
 /* 6 estimate */
+function renderBudgetProgress(progress){
+ const visibleWidth=328*(+$('eta').value/100);
+ const span=328*Math.max(0,Math.min(1,progress));
+ $('budgetVisible').setAttribute('width',Math.min(span,visibleWidth));
+ $('budgetOther').setAttribute('width',Math.max(0,span-visibleWidth));
+}
+function updateDischargeBudget(){
+ const newest=S.sparks.reduce((age,spark)=>Math.min(age,spark.age),Infinity);
+ renderBudgetProgress(!all||reduce?1:Number.isFinite(newest)?(newest-.26)/.36:S.n?1:0);
+}
 function upd5(){const N=10**+$('ne').value,V=+$('dv').value,eta=$('eta').value/100,U=N*e*V,Eg=(lines[1].hi-lines[1].lo)*CM;
  const label=value=>(value*1e9).toPrecision(3)+' nJ';
  $('s5').innerHTML=txt(16,26,'Estimated discharge energy')+txt(344,26,label(U),'end')+
-  `<rect x="16" y="46" width="328" height="18" rx="3" style="fill:var(--edge)"/><rect x="16" y="46" width="${328*eta}" height="18" rx="3" style="fill:var(--glow)"/>`+
+  `<rect x="16" y="46" width="328" height="18" rx="3" fill="none" stroke="var(--edge)"/><rect id="budgetOther" x="${16+328*eta}" y="46" width="0" height="18" style="fill:var(--edge)"/><rect id="budgetVisible" x="16" y="46" width="0" height="18" style="fill:var(--glow)"/>`+
   txt(16,91,'Visible light')+txt(344,91,label(U*eta),'end')+
   txt(16,113,'Other energy channels')+txt(344,113,label(U*(1-eta)),'end')+
-  txt(16,141,'Energy split follows the assumed efficiency.');
+  txt(16,141,'Illustrative split for one discharge.');
+ updateDischargeBudget();
  $('neOut').textContent=N.toExponential(1);$('dvOut').textContent=V+' V';$('etaOut').textContent=$('eta').value+'%';
  $('r5').textContent=`Discharge energy ≈ NeV = ${(U*1e9).toPrecision(3)} nJ. Visible photons ≈ ηU/Eγ = ${(eta*U/(Eg*e)).toExponential(1)} (taking Eγ = ${Eg.toFixed(2)} eV).`}
 $('ne').oninput=$('dv').oninput=$('eta').oninput=upd5;
