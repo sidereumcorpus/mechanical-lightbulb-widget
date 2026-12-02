@@ -72,6 +72,7 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 #atomicWidget{display:none;width:100%;height:330px;border:0;border-radius:10px;background:var(--muted)}
 [data-view="all"] #atomicWidget{display:block}
 [data-view="all"] #s3{display:none}
+[data-view="all"] #experiment-1 :is(.shared-speed,#timeRate){display:block}
 </style></head><body><main>
 <h1>The mechanical lightbulb</h1>
 <p class="report-intro">Slosh liquid mercury in a sealed glass tube containing mercury vapor and added low-pressure neon and it flashes, with no battery. Follow the energy from your hand to a photon, and test each step with numbers.</p>
@@ -87,7 +88,7 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 <p>Mercury touching glass leaves charge behind. As the mercury moves away, positive and negative charge are pulled apart.</p>
 <svg id="s0" viewBox="-70 -90 500 320" role="img" aria-label="Tilting tube of mercury with wall charge and discharges"></svg>
 <label for="tilt">Tilt: <output id="tiltOut"></output> (drag the tube or use the slider)</label><input id="tilt" type="range" min="-25" max="25" step="1" value="-10">
-<div class="row"><button id="rock">Rock the tube</button><button id="roomLights" type="button" aria-pressed="false">Turn lights off</button><button id="reset0">Reset</button><button id="follow" disabled>Follow a spark →</button></div>
+<label class="shared-speed">Playback speed <output id="timeOut">1×</output><input id="timeRate" type="range" min="0.1" max="1" step="0.1" value="1"></label><small>Time is compressed so the tube and atomic events can be compared.</small><div class="row"><button id="rock">Rock the tube</button><button id="roomLights" type="button" aria-pressed="false">Turn lights off</button><button id="reset0">Reset</button><button id="follow" disabled>Follow a spark →</button></div>
 <div class="readout" id="r0" aria-live="polite"></div>
 <details><summary>Predict: does holding the tube still at a steep tilt keep it glowing?</summary><p>No. Charging and discharge need the contact line to move. A static tilt stores gravitational energy but does no further work on the charges.</p></details>
 <label><input type="checkbox" id="neonAdditive" checked> Add neon</label> · <label for="emitter">Illustrative emission channel</label> <select id="emitter"><option value="mix" selected>Composite · Hg + Ne</option><option value="ne">Ne I · orange</option><option value="hg">Hg I · green and blue-violet</option></select><p class="note">Liquid mercury supplies Hg atoms to the gas by evaporation. Mercury vapor and added neon can both emit after excitation. <span style="color:#65ef98">■ Hg vapor</span> · <span id="neLegend" style="color:#ffb66e">● Neon</span> · <span style="color:#ff555f">+ Mercury surface charge</span> · <span style="color:#55aaff">− Glass charge</span> · <span style="color:#8ee6ff">● Electron</span>. Wave packets: Hg green and blue-violet (546.1 and 435.8 nm in air), neon orange. Marker counts and selectable emission colors are illustrative, with no implied gas ratio or line brightness. <a href="https://physics.nist.gov/PhysRefData/Handbook/Tables/mercurytable3.htm">NIST mercury lines</a>.</p><p class="note">Model: a damped sloshing surface. Dashed curves show the field between separated charges. Blue dots represent electrons and wave packets represent transmitted photons. Faster sloshing produces more emission sites in this illustrative model. Budakian et al. (1998) found that flashes coincide with picosecond transfer of many electrons at a stick-slipping contact line.</p>
@@ -119,7 +120,7 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 <section data-s="3">
 <h2>4 · An inelastic collision excites neon</h2>
 <p>Atoms accept only particular amounts of internal energy. Below the gap, the electron bounces off; above it, excitation is possible and the electron keeps the remainder.</p>
-<div id="zoomEvent" class="overview-cue"></div><iframe id="atomicWidget" title="Mercury atom: Bohr and Schrödinger quantum models" src="mercury-atom.html?embed=v2"></iframe><svg id="s3" viewBox="0 0 360 200" role="img" aria-label="Electron colliding with a neon atom"></svg>
+<div id="zoomEvent" class="overview-cue"></div><iframe id="atomicWidget" title="Mercury atom: Bohr and Schrödinger quantum models" src="mercury-atom.html?embed=v3"></iframe><svg id="s3" viewBox="0 0 360 200" role="img" aria-label="Electron colliding with a neon atom"></svg>
 <label for="K">Incoming electron energy: <output id="KOut"></output></label><input id="K" type="range" min="0" max="30" step="0.1" value="20">
 <label for="line3">Target upper level (by the line it later emits)</label><select id="line3" class="line"></select>
 <label for="init">Atom starts in</label><select id="init"><option value="g">Ground state</option><option value="s">The line's lower 3s state (already excited)</option></select>
@@ -211,10 +212,10 @@ function go(i,focusPanel=false){
  }
 }
 $('viewAll').onclick=()=>{if(focusOnly())return;const changed=!all;all=true;updateView();updateDischargeBudget();if(changed)previewOverview()};
-$('viewSingle').onclick=()=>{all=false;clearInterval(rocking);updateView();draw1();upd3();updateDischargeBudget()};
+$('viewSingle').onclick=()=>{all=false;rocking=0;updateView();draw1();upd3();updateDischargeBudget()};
 const overviewLabels=[
  ['The rocking tube','Drag to rock the tube and watch the discharge unfold.'],
- ['Mercury–glass close-up','The ring in the tube marks this view.'],
+ ['Mercury–glass close-up','Cyan arrow: electric field toward glass. Amber arrow: force on an electron.'],
  ['Electron acceleration','Kinetic energy after each collision in the neon model. Dashed line: excitation threshold.'],
  ['Mercury atom close-up','A left-side discharge triggers a modeled Hg collision. Choose Bohr or quantum.'],
  ['Photon emission','A downward transition releases a photon with energy equal to the level gap.'],
@@ -240,10 +241,13 @@ function previewOverview(){
 }
 const dot=(x,y,r=8)=>`<circle cx="${x}" cy="${y}" r="${r}" style="fill:var(--accent)"/>`;
 const txt=(x,y,t,a='start')=>`<text x="${x}" y="${y}" text-anchor="${a}" class="${/\d/.test(String(t))?'svg-number':'svg-label'}">${t}</text>`;
-function animate(ms,draw){if(draw.id)cancelAnimationFrame(draw.id);if(reduce){draw(1);return}let t0;const f=t=>{t0??=t;const p=Math.min(1,(t-t0)/ms);draw(p);if(p<1)draw.id=requestAnimationFrame(f)};draw.id=requestAnimationFrame(f)}
+function animate(ms,draw){if(draw.id)cancelAnimationFrame(draw.id);if(reduce){draw(1);return}let t0;const f=t=>{t0??=t;const p=Math.min(1,(t-t0)/ms*speed());draw(p);if(p<1)draw.id=requestAnimationFrame(f)};draw.id=requestAnimationFrame(f)}
 
 /* 1 sloshing */
 let S,running=false,last=0,rocking=0;
+const speed=()=>Number($('timeRate').value);
+$('timeRate').oninput=()=>{$('timeOut').textContent=speed()+'×'};
+const atomMessage=data=>$('atomicWidget').contentWindow.postMessage(data,location.origin==='null'?'*':location.origin);
 function reset0(){S={angle:+$('tilt').value,slope:-Math.tan(+$('tilt').value*Math.PI/180),v:0,q:[0,0],sparks:[],n:0};$('follow').disabled=true;$('r0').textContent='Change the tilt quickly, or press “Rock the tube”.';draw0()}
 function advance(dt){
  S.gasTime=(S.gasTime||0)+dt; const prevA=S.angle,prev=S.slope;S.angle+=(+$('tilt').value-S.angle)*Math.min(1,14*dt);
@@ -353,12 +357,12 @@ function draw0(){
   };
   const emitted=s.age>=.26;
   if(active===s)collisionView=emitted?'Photon emission':s.age>=.143?'Elastic scatter':'Electron approaching';
+  const site=k=>({x:x+(s.i?-1:1)*k*5,y:y-3*Math.sin(k*1.7)});
   if(!emitted){
    const atom=(cx,cy)=>`<circle cx="${cx}" cy="${cy}" r="2.8" fill="${channel==='hg'?'#65ef98':'#ffb66e'}"/>`;
-   return atom(bx,by)+atom(x,y)+Array.from({length:4},(_,i)=>electron(s.age-i*.042)).join('');
+   return atom(bx,by)+Array.from({length:s.sites},(_,k)=>{const q=site(k);return atom(q.x,q.y)}).join('')+Array.from({length:4},(_,i)=>electron(s.age-i*.042)).join('');
   }
   const progress=(s.age-.26)/.64;
-  const site=k=>({x:x+(s.i?-1:1)*k*5,y:y-3*Math.sin(k*1.7)});
   photons+=Array.from({length:s.sites},(_,k)=>{
    const origin=site(k);
    const packetColor=channel==='ne'||(channel==='mix'&&k%2===0)?'#ffb66e':k%3===1?'#a996ff':'#65ef98';
@@ -377,15 +381,15 @@ function draw0(){
    const halfLength=14*Math.min(1,progress*8);
    const points=Array.from({length:49},(_,j)=>{
     const u=j/48, along=(2*u-1)*halfLength;
-    const envelope=Math.sin(Math.PI*u)**2;
-    const wave=4.2*envelope*Math.sin(6*Math.PI*u-24*progress);
+    const envelope=Math.exp(-(((2*u-1)/.44)**2));
+    const wave=4.2*envelope*Math.sin(6*Math.PI*u*546.1/(packetColor==='#a996ff'?435.8:packetColor==='#65ef98'?546.1:640.2)-24*progress);
     return `${(px+dx*along-dy*wave).toFixed(2)},${(py+dy*along+dx*wave).toFixed(2)}`;
    }).join(' ');
    return `<polyline class="outgoing-photon" transform="translate(180 108) rotate(${s.launchAngle})" points="${points}" fill="none" stroke="${packetColor}" stroke-width="${.85+s.sites*.16}" stroke-linecap="round" stroke-linejoin="round" opacity="${1-progress*.65}"/>`;
   }).join('');
   return Array.from({length:s.sites},(_,k)=>{
    const p=site(k),fade=1-progress;
-   return `<circle class="glow-core" cx="${p.x}" cy="${p.y}" r="${1.6+fade*2.6}" fill="${channel==='hg'?'#9effce':'#ffd094'}" opacity="${fade*(.28+.08*s.sites)}"/>`;
+   return `<circle class="glow-core" cx="${p.x}" cy="${p.y}" r="${1.4+fade*1.4}" fill="${channel==='hg'?'#9effce':'#ffd094'}" opacity="${fade*(.28+.08*s.sites)}"/>`;
   }).join('');
  }).join('');
  const detailMarkup=`<g clip-path="url(#c)"><path d="M ${pts} L 150 240 H -150 Z" fill="#7c929a"/>${gas}${marks}${sp}<path d="M ${pts}" fill="none" stroke="#c3dbe1" stroke-width=".7"/></g><rect x="-145" y="-55" width="290" height="110" rx="50" fill="none" stroke="#a5b4be" stroke-width="1.2"/>`;
@@ -393,18 +397,21 @@ function draw0(){
  if(all){
   $('s1').setAttribute('viewBox',box(112,68));
   $('s3').setAttribute('viewBox',box(46,28));
+  const gapInView=surf(-105)+43;
+  const forceOverlay=gapInView>20?`<g aria-label="Electric field toward the glass; force on an electron toward the liquid" fill="none" stroke-width="1" transform="rotate(${S.angle} ${focus.x} ${focus.y})"><path d="M-103 ${focus.y+7}v-14m-2 3 2-3 2 3" stroke="#86dce4"/><path d="M-96 ${focus.y-7}v14m-2-3 2 3 2-3" stroke="#ffd094"/></g>`:'';
   const sharedLight=`<g transform="rotate(${-S.angle}) translate(-180 -108)">${photons}</g>`;
-  $('s1').innerHTML=`<g transform="rotate(${S.angle} ${focus.x} ${focus.y})">${detailMarkup}${sharedLight}</g><rect id="atomZoomRing" x="${focus.x-23}" y="${focus.y-14}" width="46" height="28" rx="3" fill="none" stroke="#86dce4" stroke-width=".8"/>`;
+  $('s1').innerHTML=`<g transform="rotate(${S.angle} ${focus.x} ${focus.y})">${detailMarkup}${sharedLight}</g>${forceOverlay}<rect id="atomZoomRing" x="${focus.x-23}" y="${focus.y-14}" width="46" height="28" rx="3" fill="none" stroke="#86dce4" stroke-width=".8"/>`;
   if(active&&!active.atomicTriggered){
    active.atomicTriggered=true;
-   $('atomicWidget').contentWindow.postMessage('left-tube-discharge',location.origin==='null'?'*':location.origin);
+   atomMessage({type:'approach'});
   }
   $('zoomEvent').textContent=collisionView||'Gas atoms in the selected region';
+  if(active&&active.age>=.26&&!active.atomicEmitted){active.atomicEmitted=true;atomMessage({type:'emit'});}
   syncZoomLeaders();
  }
  $('tiltOut').textContent=$('tilt').value+'°'}
-function tick(now){if(!all&&stage!==0){running=false;return}const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;for(let i=0;i<6;i++)advance(dt/6);draw0();updateDischargeBudget();
- if(Math.abs(+$('tilt').value-S.angle)<.02&&Math.abs(S.v)<.01&&!S.sparks.length&&Math.abs(S.slope+Math.tan(S.angle*Math.PI/180))<.01){running=false;return}requestAnimationFrame(tick)}
+function tick(now){if(!all&&stage!==0){running=false;return}const dt=(last?Math.min(.05,(now-last)/1000):.016)*speed();last=now;if(rocking){rocking.elapsed+=dt;if(rocking.elapsed>=.9){rocking.elapsed-=.9;$('tilt').value=-Number($('tilt').value);if(!--rocking.remaining)rocking=0}}if(all)atomMessage({type:'clock',dt});for(let i=0;i<6;i++)advance(dt/6);draw0();updateDischargeBudget();
+ if(!rocking&&Math.abs(+$('tilt').value-S.angle)<.02&&Math.abs(S.v)<.01&&!S.sparks.length&&Math.abs(S.slope+Math.tan(S.angle*Math.PI/180))<.01){running=false;return}requestAnimationFrame(tick)}
 document.getElementById('emitter').onchange=()=>{if(S)draw0()};
 $('neonAdditive').onchange=()=>{
  const added=$('neonAdditive').checked;
@@ -416,12 +423,12 @@ $('neonAdditive').onchange=()=>{
 };
 function wake(){if(!S)return;if(reduce){for(let i=0;i<240;i++)advance(1/120);S.sparks=[];draw0();updateDischargeBudget();return}if(!running){running=true;last=0;requestAnimationFrame(tick)}}
 $('tilt').oninput=wake;
-$('rock').onclick=()=>{clearInterval(rocking);let k=0;const flip=()=>{$('tilt').value=k%2?-20:20;wake();if(++k>5)clearInterval(rocking)};flip();rocking=setInterval(flip,900)};
-$('reset0').onclick=()=>{clearInterval(rocking);$('tilt').value=-10;counts.fill(0);drawSpectrum();reset0();updateDischargeBudget()};
+$('rock').onclick=()=>{rocking=0;$('tilt').value=20;rocking={remaining:5,elapsed:0};if(reduce){rocking=0;wake();return}wake()};
+$('reset0').onclick=()=>{rocking=0;$('tilt').value=-10;counts.fill(0);drawSpectrum();reset0();updateDischargeBudget()};
 $('follow').onclick=()=>go(1,true);
 $('roomLights').onclick=()=>{const dark=$('s0').classList.toggle('room-dark');$('roomLights').setAttribute('aria-pressed',String(dark));$('roomLights').textContent=dark?'Turn lights on':'Turn lights off'};
 let drag;const s0=$('s0');s0.style.touchAction='pan-y';
-s0.onpointerdown=ev=>{clearInterval(rocking);drag={x:ev.clientX,t:+$('tilt').value};s0.setPointerCapture(ev.pointerId)};
+s0.onpointerdown=ev=>{rocking=0;drag={x:ev.clientX,t:+$('tilt').value};s0.setPointerCapture(ev.pointerId)};
 s0.onpointermove=ev=>{if(drag){$('tilt').value=drag.t+(ev.clientX-drag.x)*60/s0.clientWidth;wake()}};
 s0.onpointerup=s0.onpointercancel=()=>drag=null;
 
