@@ -64,6 +64,11 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 #s0.room-dark text{fill:#cbd8e7}
 #s0.room-dark .glow-core,#s0.room-dark .outgoing-photon{filter:url(#tubeBloom)}
 [data-view="all"] #experiment-1 #roomLights{display:inline-block}
+#widgets{position:relative}
+#zoomLeaders{display:none}
+@media(min-width:1001px){[data-view="all"] #zoomLeaders{display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;background:none;pointer-events:none;z-index:2}}
+#zoomLeaders path{fill:none;stroke:#86dce4;stroke-width:1.5}
+[data-view="all"] #s1,[data-view="all"] #s3{aspect-ratio:112/68}
 </style></head><body><main>
 <h1>The mechanical lightbulb</h1>
 <p class="report-intro">Slosh liquid mercury in a sealed glass tube containing mercury vapor and added low-pressure neon and it flashes, with no battery. Follow the energy from your hand to a photon, and test each step with numbers.</p>
@@ -72,7 +77,7 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 <div class="row"><button type="button" id="viewAll" aria-controls="widgets">All at once</button><button type="button" id="viewSingle" aria-controls="widgets">One at a time</button><button type="button" id="overviewControls" aria-controls="widgets" aria-pressed="false">Show experiment controls</button></div>
 </fieldset>
 <nav class="row" aria-label="Experiments"></nav>
-<div class="widgets" id="widgets">
+<div class="widgets" id="widgets"><svg id="zoomLeaders" aria-hidden="true"><path/><path/></svg>
 
 <section data-s="0">
 <h2>1 · Motion separates charge</h2>
@@ -111,7 +116,7 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 <section data-s="3">
 <h2>4 · An inelastic collision excites neon</h2>
 <p>Atoms accept only particular amounts of internal energy. Below the gap, the electron bounces off; above it, excitation is possible and the electron keeps the remainder.</p>
-<svg id="s3" viewBox="0 0 360 200" role="img" aria-label="Electron colliding with a neon atom"></svg>
+<div id="zoomEvent" class="overview-cue"></div><svg id="s3" viewBox="0 0 360 200" role="img" aria-label="Electron colliding with a neon atom"></svg>
 <label for="K">Incoming electron energy: <output id="KOut"></output></label><input id="K" type="range" min="0" max="30" step="0.1" value="20">
 <label for="line3">Target upper level (by the line it later emits)</label><select id="line3" class="line"></select>
 <label for="init">Atom starts in</label><select id="init"><option value="g">Ground state</option><option value="s">The line's lower 3s state (already excited)</option></select>
@@ -206,9 +211,9 @@ $('viewAll').onclick=()=>{if(focusOnly())return;const changed=!all;all=true;upda
 $('viewSingle').onclick=()=>{all=false;clearInterval(rocking);updateView();draw1();upd3();updateDischargeBudget()};
 const overviewLabels=[
  ['The rocking tube','Drag to rock the tube and watch the discharge unfold.'],
- ['Charge separation','↘ Gap at the ring on the glass'],
+ ['Mercury–glass close-up','The ring in the tube marks this view.'],
  ['Electron acceleration','Kinetic energy after each collision in the neon model. Dashed line: excitation threshold.'],
- ['Electron collisions','↗ Same discharge as the tube. Elastic bounces precede excitation.'],
+ ['Atomic close-up','The inner ring marks this view.'],
  ['Photon emission','A downward transition releases a photon with energy equal to the level gap.'],
  ['Spectrometer readout','↓ Visible photons crossing the detector plane']
 ];
@@ -260,6 +265,22 @@ function drawSpectrum(){
  $('detectorOut').textContent=$('detectorDistance').value+' cm';
 }
 $('detectorDistance').oninput=()=>{counts.fill(0);for(const spark of S.sparks)spark.skipDetector=true;drawSpectrum();draw0()};
+function syncZoomLeaders(){
+ const overlay=$('zoomLeaders'), bounds=overlay.getBoundingClientRect();
+ if(!bounds.width)return;
+ const link=(ring,id,path,endAtBottom)=>{
+  const marker=$(ring)?.getBoundingClientRect(), panel=$(id).getBoundingClientRect();
+  if(!marker)return;
+  const x=marker.left+marker.width/2-bounds.left;
+  const y=marker.top+marker.height/2-bounds.top;
+  const targetX=(endAtBottom?panel.left+panel.width/2:panel.right)-bounds.left;
+  const targetY=(endAtBottom?panel.top:panel.top+panel.height/2)-bounds.top;
+  path.setAttribute('d',`M${x} ${y} L${targetX} ${targetY}`);
+ };
+ link('tubeZoomRing','s1',overlay.children[0],false);
+ link('atomZoomRing','s3',overlay.children[1],true);
+}
+addEventListener('resize',syncZoomLeaders);
 function draw0(){
  // Solve for the surface height that preserves the level tube's liquid area.
  // The damped slope tends to -tan(angle), horizontal in room coordinates.
@@ -280,14 +301,11 @@ function draw0(){
  const height=(low+high)/2;
  const surf=x=>height+S.slope*x;
  const pts='-150 '+surf(-150)+' L 150 '+surf(150);
- const zoomX=76, zoomY=-55, gap=Math.max(0,surf(zoomX)-zoomY);
- const ring=all?`<circle cx="${zoomX}" cy="${zoomY}" r="7" stroke="var(--accent)" stroke-width="1.8" fill="none"/>`:'';
- if(all){
-  const gapEnd=45+Math.min(120,gap), chargeCount=Math.ceil(S.q[1]*10);
-  $('s1').innerHTML=txt(16,22,'Glass at marked region')+`<path d="M20 45H340 M20 ${gapEnd}H340" stroke="CanvasText"/><rect x="20" y="${gapEnd}" width="320" height="${180-gapEnd}" fill="#7c929a"/>`+
-    Array.from({length:chargeCount},(_,i)=>coloredSign(35+i*30,40,'−','#55aaff')+coloredSign(35+i*30,gapEnd+13,'+','#ff555f')).join('')+
-    txt(17,196,gap===0?'Mercury touches glass':'Mercury surface below glass');
- }
+ const active=S.sparks.find(spark=>spark.origin);
+ const anchor=active?.origin;
+ const focus={x:anchor?(anchor.gx+anchor.lx)/2:76,y:anchor?(anchor.gy+anchor.ly)/2:(surf(76)-55)/2};
+ const box=(width,height)=>[focus.x-width/2,focus.y-height/2,width,height].join(' ');
+ const ring=all?`<ellipse id="tubeZoomRing" cx="${focus.x}" cy="${focus.y}" rx="55" ry="34" fill="none" stroke="#86dce4" stroke-width="1.5"/>`:'';
  const patch=(side,k)=>{
   const d=side?1:-1, theta=(18+7*k)*Math.PI/180;
   const gx=d*(95+47*Math.cos(theta)),gy=-5-47*Math.sin(theta),lx=d*(87-6*k);
@@ -331,10 +349,11 @@ function draw0(){
    return `<circle cx="${gx+(bx-gx)*u+(x-bx)*v}" cy="${gy+(by-gy)*u+(y-by)*v-8*Math.sin(Math.PI*v)}" r="2.4" fill="#8ee6ff"/>`;
   };
   const emitted=s.age>=.26;
-  collisionView=txt(16,22,emitted?'Excitation · photon emitted':s.age>=.143?'Elastic scatter · no photon':'Electron approaches gas atom')+
-    `<g transform="translate(185 104) scale(2.2) translate(${-x} ${-y})"><circle cx="${bx}" cy="${by}" r="4" fill="var(--edge)"/><circle cx="${x}" cy="${y}" r="6" fill="${emitted?'var(--glow)':'var(--edge)'}"/>${electron(s.age)}${emitted?`<path d="M${x} ${y} q3 -6 6 0t6 0t6 0" stroke="${channel==='hg'?'#65ef98':'#ffb66e'}" fill="none"/>`:''}</g>`+
-    txt(16,192,'Magnified path of the same discharge electron');
-  if(!emitted)return Array.from({length:4},(_,i)=>electron(s.age-i*.042)).join('');
+  if(active===s)collisionView=emitted?'Photon emission':s.age>=.143?'Elastic scatter':'Electron approaching';
+  if(!emitted){
+   const atom=(cx,cy)=>`<circle cx="${cx}" cy="${cy}" r="2.8" fill="${channel==='hg'?'#65ef98':'#ffb66e'}"/>`;
+   return atom(bx,by)+atom(x,y)+Array.from({length:4},(_,i)=>electron(s.age-i*.042)).join('');
+  }
   const progress=(s.age-.26)/.64;
   const site=k=>({x:x+(s.i?-1:1)*k*5,y:y-3*Math.sin(k*1.7)});
   photons+=Array.from({length:s.sites},(_,k)=>{
@@ -366,8 +385,17 @@ function draw0(){
    return `<circle class="glow-core" cx="${p.x}" cy="${p.y}" r="${1.6+fade*2.6}" fill="${channel==='hg'?'#9effce':'#ffd094'}" opacity="${fade*(.28+.08*s.sites)}"/>`;
   }).join('');
  }).join('');
- $('s0').innerHTML=`<defs><filter id="tubeBloom" x="-180%" y="-180%" width="460%" height="460%"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="halo"/><feMerge><feMergeNode in="halo"/><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="c"><rect x="-145" y="-55" width="290" height="110" rx="50"/></clipPath></defs><g transform="translate(180 108) rotate(${S.angle})"><rect x="-145" y="-55" width="290" height="110" rx="50" style="fill:var(--tube-interior,Canvas)"/><g clip-path="url(#c)"><path d="M ${pts} L 150 240 H -150 Z" fill="#7c929a"/>${gas}${marks}${sp}${ring}</g><rect x="-145" y="-55" width="290" height="110" rx="50" fill="none" style="stroke:var(--tube-edge,CanvasText)" stroke-opacity=".48" stroke-width="2"/></g>${photons}${all?`<path d="M-53 ${detectorY()}H413" stroke="var(--accent)" stroke-dasharray="5 4"/>`:``}`+txt(12,215,hasNeon?'Gas: Hg vapor + Ne · Liquid: Hg':'Gas: Hg vapor · Liquid: Hg')+txt(348,215,'Discharges: '+S.n,'end');
- if(all)$('s3').innerHTML=collisionView||txt(18,92,'Waiting for a tube discharge');
+ const detailMarkup=`<g clip-path="url(#c)"><path d="M ${pts} L 150 240 H -150 Z" fill="#7c929a"/>${gas}${marks}${sp}<path d="M ${pts}" fill="none" stroke="#c3dbe1" stroke-width=".7"/></g>`;
+ $('s0').innerHTML=`<defs><filter id="tubeBloom" x="-180%" y="-180%" width="460%" height="460%"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="halo"/><feMerge><feMergeNode in="halo"/><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="c"><rect x="-145" y="-55" width="290" height="110" rx="50"/></clipPath></defs><g transform="translate(180 108) rotate(${S.angle})"><rect x="-145" y="-55" width="290" height="110" rx="50" style="fill:var(--tube-interior,Canvas)"/><g clip-path="url(#c)"><g id="sharedTubeDetail"><path d="M ${pts} L 150 240 H -150 Z" fill="#7c929a"/>${gas}${marks}${sp}<path d="M ${pts}" fill="none" stroke="#c3dbe1" stroke-width=".7"/></g>${ring}</g><rect x="-145" y="-55" width="290" height="110" rx="50" fill="none" style="stroke:var(--tube-edge,CanvasText)" stroke-opacity=".48" stroke-width="2"/></g><g id="sharedPhotonPaths">${photons}</g>${all?`<path d="M-53 ${detectorY()}H413" stroke="var(--accent)" stroke-dasharray="5 4"/>`:``}`+txt(12,215,hasNeon?'Gas: Hg vapor + Ne · Liquid: Hg':'Gas: Hg vapor · Liquid: Hg')+txt(348,215,'Discharges: '+S.n,'end');
+ if(all){
+  $('s1').setAttribute('viewBox',box(112,68));
+  $('s3').setAttribute('viewBox',box(46,28));
+  const sharedLight=`<g transform="rotate(${-S.angle}) translate(-180 -108)">${photons}</g>`;
+  $('s1').innerHTML=`${detailMarkup}${sharedLight}<path d="M${focus.x-56} -55H${focus.x+56}" stroke="#a5b4be" stroke-width="1"/><ellipse id="atomZoomRing" cx="${focus.x}" cy="${focus.y}" rx="23" ry="14" fill="none" stroke="#86dce4" stroke-width=".8"/>`;
+  $('s3').innerHTML=detailMarkup+sharedLight;
+  $('zoomEvent').textContent=collisionView||'Gas atoms in the selected region';
+  syncZoomLeaders();
+ }
  $('tiltOut').textContent=$('tilt').value+'°'}
 function tick(now){if(!all&&stage!==0){running=false;return}const dt=last?Math.min(.05,(now-last)/1000):.016;last=now;for(let i=0;i<6;i++)advance(dt/6);draw0();updateDischargeBudget();
  if(Math.abs(+$('tilt').value-S.angle)<.02&&Math.abs(S.v)<.01&&!S.sparks.length&&Math.abs(S.slope+Math.tan(S.angle*Math.PI/180))<.01){running=false;return}requestAnimationFrame(tick)}
@@ -393,7 +421,7 @@ s0.onpointerup=s0.onpointercancel=()=>drag=null;
 
 const coloredSign=(x,y,sign,color)=>`<text x="${x}" y="${y}" text-anchor="middle" style="fill:${color}">${sign}</text>`;
 /* 2 charge */
-function draw1(){const sig=+$('sig').value*1e-6,d=+$('gap').value*1e-6,E=sig/eps,V=E*d,h=20+$('gap').value*1.1,y1=100-h/2,y2=100+h/2,n=Math.ceil($('sig').value/4);
+function draw1(){ $('s1').setAttribute('viewBox','0 0 360 200');const sig=+$('sig').value*1e-6,d=+$('gap').value*1e-6,E=sig/eps,V=E*d,h=20+$('gap').value*1.1,y1=100-h/2,y2=100+h/2,n=Math.ceil($('sig').value/4);
  let g=`<rect x="40" y="${y1-14}" width="280" height="14" fill="#9fc3cf"/><rect x="40" y="${y2}" width="280" height="14" fill="#7c929a"/>`;
  for(let i=0;i<n;i++){const x=50+260*(i+.5)/n;g+=coloredSign(x,y1-2,'−','#55aaff')+coloredSign(x,y2+12,'+','#ff555f')+`<path d="M ${x} ${y2-3} V ${y1+4} m -3 5 l 3 -5 l 3 5" fill="none" style="stroke:var(--accent)"/>`}
  $('s1').innerHTML=g+`<path d="M326 ${y1}h6v${h}h-6" stroke="var(--accent)" fill="none"/>`+txt(319,18,`ΔV = ${V.toFixed(1)} V`,'end')+txt(12,18,'Glass (−)')+txt(12,190,'Mercury (+). Arrows show E. Gap not to scale.');
@@ -419,7 +447,7 @@ $('field').oninput=()=>$('fieldOut').textContent=$('field').value+' kV/m';$('pre
 
 /* 4 collision */
 function coll(){const l=lines[line],K=+$('K').value,g=$('init').value==='g',need=(g?l.hi:l.hi-l.lo)*CM;return{K,g,need,hit:K>=need}}
-function draw3(p){const c=coll(),after=p>.5,q=after?(p-.5)*2:p*2,v=Math.sqrt(c.K/30);
+function draw3(p){ $('s3').setAttribute('viewBox','0 0 360 200');const c=coll(),after=p>.5,q=after?(p-.5)*2:p*2,v=Math.sqrt(c.K/30);
  let x=30+190*q,y=100;if(after){const vo=c.hit?Math.sqrt((c.K-c.need)/30):v;x=220-150*q*vo;y=100-90*q*vo}
  const ex=after&&c.hit; const outgoing=after&&c.hit?c.K-c.need:c.K;
  $('s3').innerHTML=(c.K?dot(after?x:30+(220-30)*q,y,8):dot(30,100))+`<circle cx="255" cy="100" r="${ex?42:30}" style="fill:${ex?'var(--glow)':'var(--edge)'}" opacity=".45"/><circle cx="255" cy="100" r="30" fill="none" style="stroke:CanvasText"/>`+txt(255,104,ex?'Ne*':'Ne','middle')+txt(12,22,'Electron K = '+outgoing.toFixed(2)+' eV')+txt(12,188,!after?'Approaching':ex?'Excited: electron leaves slower':'Elastic bounce: speed almost unchanged')}
