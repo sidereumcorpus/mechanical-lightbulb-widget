@@ -484,6 +484,16 @@
 .embedded .app-shell{padding:4px}
 .embedded .header{margin-bottom:6px;padding:0}
 .embedded .canvas-card{height:230px}
+html:has(body.embedded),body.embedded{height:100%;margin:0;overflow:hidden;color-scheme:light dark}
+body.embedded{background:color-mix(in srgb,CanvasText 7%,Canvas);color:CanvasText;font:inherit;--bg-panel:transparent;--border-subtle:transparent;--accent-cyan:light-dark(#006a70,#63dada)}
+.embedded .app-shell{display:flex;flex-direction:column;height:100%;max-width:none;margin:0;padding:8px;gap:5px}
+.embedded .stage-grid{flex:1;min-height:0;margin:0}
+.embedded .canvas-card{height:100%;min-height:0;margin:0}
+.embedded .header{min-width:0;flex:0 0 auto;margin:0;justify-content:flex-start}
+.embedded .view-toggle{margin:0;background:none;max-width:100%}
+.embedded .view-btn{font-family:system-ui;color:CanvasText}
+.embedded .view-btn.active{background:var(--accent-cyan);color:light-dark(white,#052324)}
+.embedded .canvas-header{font-family:system-ui}
 </style>
 </head>
 <body>
