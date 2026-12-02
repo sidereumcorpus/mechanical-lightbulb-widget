@@ -1,0 +1,1759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mercury (Hg, Z=80) — Electron Impact Excitation & Wave-Packet Emission</title>
+  <style>
+    :root {
+      --bg-deep: #090d16;
+      --bg-panel: rgba(15, 22, 38, 0.78);
+      --bg-panel-solid: #0f1626;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-glow: rgba(56, 189, 248, 0.35);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #38bdf8;
+      --hg-violet: #a855f7;
+      --hg-blue: #4f6bff;
+      --hg-green: #22ff77;
+      --warn-amber: #f59e0b;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 7px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 18% 12%, rgba(79, 107, 255, 0.08), transparent 40%),
+        radial-gradient(circle at 82% 88%, rgba(34, 255, 119, 0.06), transparent 42%);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      line-height: 1.4;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 14px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex: 1;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .element-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, rgba(79, 107, 255, 0.25), rgba(34, 255, 119, 0.18));
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .element-badge .z-num {
+      font-size: 9px;
+      font-family: var(--font-mono);
+      color: var(--accent-cyan);
+      line-height: 1;
+    }
+
+    .element-badge .sym {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+
+    .title-text h1 {
+      font-size: 16px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .title-text p {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .view-toggle {
+      display: inline-flex;
+      background: rgba(9, 13, 22, 0.7);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .view-btn {
+      background: transparent;
+      color: var(--text-secondary);
+      border: none;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .view-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .view-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      color: #e0f2fe;
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.35);
+    }
+
+    /* Main Canvas Stage */
+    .stage-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .stage-grid.single-view {
+      grid-template-columns: 1fr;
+    }
+
+    .canvas-card {
+      position: relative;
+      background: rgba(11, 16, 29, 0.9);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 360px;
+      height: clamp(360px, 48vh, 500px);
+    }
+
+    .canvas-card.hidden {
+      display: none;
+    }
+
+    .canvas-header {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .canvas-title {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+      background: rgba(9, 13, 22, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      padding: 4px 10px;
+      border-radius: 999px;
+      backdrop-filter: blur(6px);
+    }
+
+    .state-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: var(--accent-cyan);
+      transition: all 0.2s ease;
+    }
+
+    .state-pill.excited {
+      border-color: rgba(244, 114, 182, 0.5);
+      color: #f9a8d4;
+    }
+
+    .state-pill.emitting {
+      border-color: rgba(34, 255, 119, 0.5);
+      color: #86efac;
+    }
+
+    .state-pill.elastic {
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fcd34d;
+    }
+
+    canvas.sim-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Status banner for threshold warning */
+    .status-toast {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fde68a;
+      font-size: 11.5px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+      z-index: 5;
+      backdrop-filter: blur(6px);
+    }
+
+    .status-toast.visible {
+      opacity: 1;
+    }
+
+    /* Controls Bar */
+    .controls-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 16px;
+      padding: 12px 16px;
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+    }
+
+    .ctrl-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctrl-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 148px;
+    }
+
+    .ctrl-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctrl-val {
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .ctrl-val.below-thresh {
+      color: var(--warn-amber);
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #ffffff;
+      border: 1px solid rgba(125, 211, 252, 0.4);
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.12s ease, filter 0.15s ease;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.12);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.97);
+    }
+
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.75);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(51, 65, 85, 0.85);
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+
+    .btn-secondary.active {
+      background: rgba(34, 255, 119, 0.14);
+      border-color: rgba(34, 255, 119, 0.45);
+      color: #bbf7d0;
+    }
+
+    select.ctrl-select {
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      font-size: 12px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    select.ctrl-select:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      background: rgba(148, 163, 184, 0.22);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 2px solid #090d16;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+    }
+
+    .divider {
+      width: 1px;
+      height: 28px;
+      background: var(--border-subtle);
+    }
+
+    /* Bottom Info Bar: Energy Diagram + Live Spectrum */
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 12px;
+    }
+
+    .info-card {
+      background: var(--bg-panel);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .info-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-secondary);
+    }
+
+    .info-card-header span.sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--text-muted);
+    }
+
+    .mini-canvas-wrap {
+      width: 100%;
+      height: 132px;
+      position: relative;
+    }
+
+    .mini-canvas-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .spectrum-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 920px) {
+      .stage-grid {
+        grid-template-columns: 1fr;
+      }
+      .info-grid {
+        grid-template-columns: 1fr;
+      }
+      .divider {
+        display: none;
+      }
+      .canvas-card {
+        height: 360px;
+      }
+    }
+  .embedded [data-view='both'],.embedded .title-group,.embedded .info-grid,.embedded .controls-panel{display:none}
+.embedded .app-shell{padding:4px}
+.embedded .header{margin-bottom:6px;padding:0}
+.embedded .canvas-card{height:230px}
+</style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="header">
+      <div class="title-group">
+        <div class="element-badge" aria-label="Mercury atomic number 80">
+          <span class="z-num">80</span>
+          <span class="sym">Hg</span>
+        </div>
+        <div class="title-text">
+          <h1>Mercury (Hg) Electron Impact Excitation &amp; Photon Emission</h1>
+          <p>Inelastic e⁻ collision &rarr; 7&sup3;S&#8321; (7.73 eV) excitation &rarr; 404.7 nm, 435.8 nm &amp; 546.1 nm wave-packet emission</p>
+        </div>
+      </div>
+
+      <div class="view-toggle" role="tablist" aria-label="Visualization View Mode">
+        <button class="view-btn active" data-view="both" role="tab" aria-selected="true">Side-by-Side</button>
+        <button class="view-btn" data-view="bohr" role="tab" aria-selected="false">Bohr Only</button>
+        <button class="view-btn" data-view="quantum" role="tab" aria-selected="false">Quantum Cloud Only</button>
+      </div>
+    </header>
+
+    <!-- Synchronized Visualizations -->
+    <main class="stage-grid" id="stageGrid">
+      <!-- Left: Bohr Model -->
+      <section class="canvas-card" id="bohrCard">
+        <div class="canvas-header">
+          <span class="canvas-title">Bohr Shell Model</span>
+          <span class="state-pill" id="bohrStatePill">6s Ground State</span>
+        </div>
+        <canvas id="bohrCanvas" class="sim-canvas"></canvas>
+        <div class="status-toast" id="bohrToast">Below 7.73 eV threshold — elastic scattering, no visible emission</div>
+      </section>
+
+      <!-- Right: Quantum Electron Cloud -->
+      <section class="canvas-card" id="quantumCard">
+        <div class="canvas-header">
+          <span class="canvas-title">Quantum Probability Density |&psi;(r,&theta;)|&sup2;</span>
+          <span class="state-pill" id="quantumStatePill">6s Spherical Cloud</span>
+        </div>
+        <canvas id="quantumCanvas" class="sim-canvas"></canvas>
+        <div class="status-toast" id="quantumToast">Below 7.73 eV threshold — elastic scattering, no visible emission</div>
+      </section>
+    </main>
+
+    <!-- Interactive Controls -->
+    <section class="controls-panel" aria-label="Simulation Controls">
+      <div class="ctrl-group">
+        <button class="btn-primary" id="fireBtn">&#9889; Fire Electron</button>
+        <button class="btn-secondary active" id="autoBtn" aria-pressed="true">Auto-Stream: ON</button>
+        <button class="btn-secondary" id="pauseBtn" aria-pressed="false">Pause</button>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="ctrl-group">
+        <label for="modeSelect" class="ctrl-label" style="white-space:nowrap;">Emission:</label>
+        <select id="modeSelect" class="ctrl-select">
+          <option value="full" selected>Full Visible Set (3-Photon Burst)</option>
+          <option value="random">Single Quantum Decay (Random Branch)</option>
+          <option value="546">546.1 nm Green (7&sup3;S&#8321; &rarr; 6&sup3;P&#8322;)</option>
+          <option value="436">435.8 nm Blue-Violet (7&sup3;S&#8321; &rarr; 6&sup3;P&#8321;)</option>
+          <option value="405">404.7 nm Violet (7&sup3;S&#8321; &rarr; 6&sup3;P&#8320;)</option>
+        </select>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="ctrl-stack">
+        <div class="ctrl-label">
+          <span>Incident e⁻ Energy</span>
+          <span class="ctrl-val" id="energyVal">8.5 eV</span>
+        </div>
+        <input type="range" id="energySlider" min="4.0" max="10.0" step="0.1" value="8.5" />
+      </div>
+
+      <div class="ctrl-stack" style="min-width: 122px;">
+        <div class="ctrl-label">
+          <span>Speed</span>
+          <span class="ctrl-val" id="speedVal">1.0x</span>
+        </div>
+        <input type="range" id="speedSlider" min="0.2" max="2.0" step="0.1" value="1.0" />
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="ctrl-group">
+        <button class="btn-secondary active" id="labelsBtn" aria-pressed="true">Labels</button>
+        <button class="btn-secondary active" id="envelopesBtn" aria-pressed="true">Envelopes</button>
+      </div>
+    </section>
+
+    <!-- Bottom Info Bar: Energy Levels + Live Spectrum -->
+    <section class="info-grid">
+      <div class="info-card">
+        <div class="info-card-header">
+          <span>Hg Energy Level Diagram</span>
+          <span class="sub">Threshold: 7.73 eV (7&sup3;S&#8321;)</span>
+        </div>
+        <div class="mini-canvas-wrap">
+          <canvas id="energyCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="info-card">
+        <div class="info-card-header">
+          <span>Live Mercury Visible Emission Spectrum</span>
+          <span class="sub">380 nm – 700 nm</span>
+        </div>
+        <div class="mini-canvas-wrap" style="height: 102px;">
+          <canvas id="spectrumCanvas"></canvas>
+        </div>
+        <div class="spectrum-legend">
+          <span class="legend-item"><span class="dot" style="background:#a855f7;box-shadow:0 0 6px #a855f7;"></span>404.7 nm Violet (3.06 eV)</span>
+          <span class="legend-item"><span class="dot" style="background:#4f6bff;box-shadow:0 0 6px #4f6bff;"></span>435.8 nm Blue-Violet (2.84 eV)</span>
+          <span class="legend-item"><span class="dot" style="background:#22ff77;box-shadow:0 0 6px #22ff77;"></span>546.1 nm Green (2.27 eV)</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. PHYSICS CONSTANTS & SPECTRAL LINES FOR MERCURY (Hg, Z=80)
+      // =========================================================================
+      const THRESHOLD_EV = 7.73; // 7^3S_1 excitation energy from 6^1S_0 ground state
+
+      const SPECTRAL_LINES = {
+        '405': {
+          id: '405',
+          wavelength: 404.7,
+          label: '405 nm',
+          fullLabel: '404.7 nm Violet',
+          color: '#a855f7',
+          glow: 'rgba(168, 85, 247, 0.9)',
+          rgb: [168, 85, 247],
+          k: 0.56,         // Tighter spatial frequency for shorter wavelength
+          targetLevel: '6P0',
+          targetEv: 4.67,
+          defaultAngle: -0.62 // radians
+        },
+        '436': {
+          id: '436',
+          wavelength: 435.8,
+          label: '436 nm',
+          fullLabel: '435.8 nm Blue-Violet',
+          color: '#4f6bff',
+          glow: 'rgba(79, 107, 255, 0.9)',
+          rgb: [79, 107, 255],
+          k: 0.48,         // Intermediate spatial frequency
+          targetLevel: '6P1',
+          targetEv: 4.89,
+          defaultAngle: 0.08
+        },
+        '546': {
+          id: '546',
+          wavelength: 546.1,
+          label: '546 nm',
+          fullLabel: '546.1 nm Green',
+          color: '#22ff77',
+          glow: 'rgba(34, 255, 119, 0.9)',
+          rgb: [34, 255, 119],
+          k: 0.35,         // Broader spatial frequency for longer wavelength
+          targetLevel: '6P2',
+          targetEv: 5.46,
+          defaultAngle: 0.72
+        }
+      };
+
+      // =========================================================================
+      // 2. DOM ELEMENTS & CANVAS SETUP
+      // =========================================================================
+      const bohrCanvas = document.getElementById('bohrCanvas');
+      const quantumCanvas = document.getElementById('quantumCanvas');
+      const energyCanvas = document.getElementById('energyCanvas');
+      const spectrumCanvas = document.getElementById('spectrumCanvas');
+
+      const bohrCtx = bohrCanvas.getContext('2d');
+      const quantumCtx = quantumCanvas.getContext('2d');
+      const energyCtx = energyCanvas.getContext('2d');
+      const spectrumCtx = spectrumCanvas.getContext('2d');
+
+      const stageGrid = document.getElementById('stageGrid');
+      const bohrCard = document.getElementById('bohrCard');
+      const quantumCard = document.getElementById('quantumCard');
+      const bohrStatePill = document.getElementById('bohrStatePill');
+      const quantumStatePill = document.getElementById('quantumStatePill');
+      const bohrToast = document.getElementById('bohrToast');
+      const quantumToast = document.getElementById('quantumToast');
+
+      const fireBtn = document.getElementById('fireBtn');
+      const autoBtn = document.getElementById('autoBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const modeSelect = document.getElementById('modeSelect');
+      const energySlider = document.getElementById('energySlider');
+      const energyVal = document.getElementById('energyVal');
+      const speedSlider = document.getElementById('speedSlider');
+      const speedVal = document.getElementById('speedVal');
+      const labelsBtn = document.getElementById('labelsBtn');
+      const envelopesBtn = document.getElementById('envelopesBtn');
+      const viewBtns = document.querySelectorAll('.view-btn');
+
+      // HiDPI Canvas Resizer
+      const canvasSizes = new Map();
+      function resizeCanvas(canvas) {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        canvasSizes.set(canvas, { w: rect.width, h: rect.height, dpr });
+      }
+
+      function resizeAllCanvases() {
+        resizeCanvas(bohrCanvas);
+        resizeCanvas(quantumCanvas);
+        resizeCanvas(energyCanvas);
+        resizeCanvas(spectrumCanvas);
+      }
+
+      window.addEventListener('resize', resizeAllCanvases);
+
+      // =========================================================================
+      // 3. SIMULATION STATE
+      // =========================================================================
+      const sim = {
+        time: 0,
+        paused: false,
+        autoStream: true,
+        autoCooldown: 0.45, // Auto-fire shortly after load
+        emissionMode: 'full',
+        incidentEnergy: 8.5,
+        speed: 1.0,
+        showLabels: true,
+        showEnvelopes: true,
+        viewMode: 'both',
+
+        // Atomic state machine: 'idle' | 'approaching' | 'elastic' | 'excited' | 'superposition' | 'state6p' | 'relaxing'
+        phase: 'idle',
+        phaseTime: 0,
+        activeLevel: '6S', // '6S', '7S', '6P2', '6P1', '6P0'
+        activeTransitions: [], // array of line IDs currently flashing
+        pendingEmissions: [],  // scheduled wave-packet launches
+
+        // Incident electron (normalized coordinates: atom at (0,0), radius scale = 1.0)
+        electron: null,
+
+        // Active wave-packet photons
+        photons: [],
+
+        // Bohr valence electron orbital angle & normalized radius
+        bohrAngle: 0.4,
+        bohrRadiusNorm: 0.56, // 6s = 0.56, 6p = 0.74, 7s = 0.94
+
+        // Impact flash intensity (0..1)
+        impactFlash: 0,
+
+        // Elastic toast timer
+        elasticToastTimer: 0,
+
+        // Spectrum line glow intensities (0..1)
+        spectrumGlow: { '405': 0.15, '436': 0.15, '546': 0.15 },
+
+        // Quantum cloud dipole orientation angle
+        pOrbitalAngle: 0.0
+      };
+
+      // Pre-generate 650 quantum probability-sample dots for smooth 60fps shimmering cloud
+      const CLOUD_DOT_COUNT = 650;
+      const cloudDots = [];
+      for (let i = 0; i < CLOUD_DOT_COUNT; i++) {
+        cloudDots.push({
+          u: Math.random(),                    // radial quantile seed
+          theta: Math.random() * Math.PI * 2,  // base angle
+          phase: Math.random() * Math.PI * 2,  // shimmer phase
+          speed: 0.6 + Math.random() * 1.4,    // shimmer speed
+          size: 0.9 + Math.random() * 1.5,     // dot radius
+          ringBand: Math.random()              // used to distribute across radial nodes
+        });
+      }
+
+      // =========================================================================
+      // 4. SIMULATION ACTIONS & TRIGGERS
+      // =========================================================================
+      function fireIncidentElectron() {
+        // Start a fresh electron from the left edge
+        const speedNorm = 0.95 + (sim.incidentEnergy - 4.0) * 0.12;
+        sim.electron = {
+          x: -2.15,
+          y: -0.18,
+          vx: speedNorm,
+          vy: 0.08,
+          energy: sim.incidentEnergy,
+          scattered: false,
+          elastic: false,
+          trail: []
+        };
+        sim.phase = 'approaching';
+        sim.phaseTime = 0;
+        sim.activeLevel = '6S';
+        sim.activeTransitions = [];
+        sim.pendingEmissions = [];
+        updateStatePills();
+      }
+
+      function schedulePhotons() {
+        sim.pendingEmissions = [];
+        const jitter = (Math.random() - 0.5) * 0.22;
+
+        if (sim.emissionMode === 'full') {
+          // Emit all 3 characteristic visible lines in rapid succession
+          sim.pendingEmissions.push(
+            { delay: 0.02, lineId: '546', angle: SPECTRAL_LINES['546'].defaultAngle + jitter },
+            { delay: 0.16, lineId: '436', angle: SPECTRAL_LINES['436'].defaultAngle + jitter },
+            { delay: 0.30, lineId: '405', angle: SPECTRAL_LINES['405'].defaultAngle + jitter }
+          );
+          sim.pOrbitalAngle = 0.08 + jitter;
+        } else if (sim.emissionMode === 'random') {
+          const keys = ['405', '436', '546'];
+          const chosen = keys[Math.floor(Math.random() * keys.length)];
+          const ang = (Math.random() - 0.5) * 1.3;
+          sim.pendingEmissions.push({ delay: 0.05, lineId: chosen, angle: ang });
+          sim.pOrbitalAngle = ang;
+        } else {
+          const line = SPECTRAL_LINES[sim.emissionMode];
+          const ang = line.defaultAngle + jitter;
+          sim.pendingEmissions.push({ delay: 0.05, lineId: line.id, angle: ang });
+          sim.pOrbitalAngle = ang;
+        }
+      }
+
+      function spawnWavePacket(lineId, angle) {
+        const line = SPECTRAL_LINES[lineId];
+        sim.photons.push({
+          lineId: lineId,
+          line: line,
+          angle: angle,
+          dist: 0.36,     // normalized distance from atom center
+          speed: 0.88,    // normalized units / sec
+          phase: 0,
+          alpha: 1.0,
+          age: 0
+        });
+        sim.spectrumGlow[lineId] = 1.0;
+        if (!sim.activeTransitions.includes(lineId)) {
+          sim.activeTransitions.push(lineId);
+        }
+        sim.activeLevel = line.targetLevel;
+      }
+
+      function updateStatePills() {
+        let bohrText = '6s Ground State';
+        let quantumText = '6s Spherical Cloud';
+        let cls = 'state-pill';
+
+        if (sim.phase === 'approaching') {
+          bohrText = 'e⁻ Approaching (' + sim.incidentEnergy.toFixed(1) + ' eV)';
+          quantumText = '6s Ground State (e⁻ Incoming)';
+        } else if (sim.phase === 'elastic') {
+          bohrText = 'Elastic Deflection (< 7.73 eV)';
+          quantumText = 'No Excitation (6s Unchanged)';
+          cls = 'state-pill elastic';
+        } else if (sim.phase === 'excited') {
+          bohrText = '7s Excited State (7.73 eV)';
+          quantumText = '7s Expanded Spherical Cloud';
+          cls = 'state-pill excited';
+        } else if (sim.phase === 'superposition') {
+          bohrText = '7s → 6p Photon Emission';
+          quantumText = '7s + 6p Dipole Superposition';
+          cls = 'state-pill emitting';
+        } else if (sim.phase === 'state6p') {
+          bohrText = '6p Triplet State';
+          quantumText = '6p Dumbbell Orbital';
+          cls = 'state-pill emitting';
+        } else if (sim.phase === 'relaxing') {
+          bohrText = 'Relaxing 6p → 6s';
+          quantumText = 'Relaxing to 6s Cloud';
+        }
+
+        bohrStatePill.textContent = bohrText;
+        quantumStatePill.textContent = quantumText;
+        bohrStatePill.className = cls;
+        quantumStatePill.className = cls;
+      }
+
+      // =========================================================================
+      // 5. SIMULATION UPDATE LOOP
+      // =========================================================================
+      function updateSimulation(dt) {
+        sim.time += dt;
+        sim.phaseTime += dt;
+
+        // Smooth Bohr valence electron orbit
+        const angularVel = sim.phase === 'excited' ? 2.1 : (sim.phase === 'state6p' ? 2.7 : 3.2);
+        sim.bohrAngle += angularVel * dt;
+
+        // Target Bohr shell radius
+        let targetR = 0.56; // 6s
+        if (sim.phase === 'excited') targetR = 0.94;
+        else if (sim.phase === 'superposition') targetR = 0.84 + Math.sin(sim.phaseTime * 28) * 0.05;
+        else if (sim.phase === 'state6p') targetR = 0.74;
+        else if (sim.phase === 'relaxing') targetR = 0.56;
+        sim.bohrRadiusNorm += (targetR - sim.bohrRadiusNorm) * Math.min(1, dt * 8.5);
+
+        // Decay impact flash & spectrum line glows
+        sim.impactFlash = Math.max(0, sim.impactFlash - dt * 2.4);
+        for (const k of ['405', '436', '546']) {
+          sim.spectrumGlow[k] = Math.max(0.14, sim.spectrumGlow[k] - dt * 0.42);
+        }
+
+        // Elastic toast visibility
+        if (sim.elasticToastTimer > 0) {
+          sim.elasticToastTimer -= dt;
+          if (sim.elasticToastTimer <= 0) {
+            bohrToast.classList.remove('visible');
+            quantumToast.classList.remove('visible');
+          }
+        }
+
+        // Update incident electron trajectory
+        if (sim.electron) {
+          const e = sim.electron;
+          e.trail.push({ x: e.x, y: e.y });
+          if (e.trail.length > 26) e.trail.shift();
+
+          if (!e.scattered) {
+            e.x += e.vx * dt;
+            e.y += e.vy * dt;
+
+            // Check collision proximity to atom center
+            const dist = Math.hypot(e.x, e.y);
+            if (dist < 0.42 || e.x > -0.1) {
+              e.scattered = true;
+              if (e.energy >= THRESHOLD_EV) {
+                // Inelastic collision: transfer 7.73 eV to Hg atom
+                const remEnergy = Math.max(0.25, e.energy - THRESHOLD_EV);
+                const outSpeed = 0.34 + Math.sqrt(remEnergy) * 0.24;
+                const scatterAngle = -2.35; // scatter downward-left or upward-right? Let's scatter downward-right/left cleanly
+                const outAng = 2.25; // deflect downward-left/downward-right
+                e.vx = Math.cos(1.15) * outSpeed;
+                e.vy = Math.sin(1.15) * outSpeed;
+                e.energy = remEnergy;
+
+                sim.impactFlash = 1.0;
+                sim.phase = 'excited';
+                sim.phaseTime = 0;
+                sim.activeLevel = '7S';
+                updateStatePills();
+              } else {
+                // Elastic deflection: below 7.73 eV threshold
+                e.elastic = true;
+                const speed = Math.hypot(e.vx, e.vy);
+                e.vx = Math.cos(-0.68) * speed;
+                e.vy = Math.sin(-0.68) * speed;
+
+                sim.phase = 'elastic';
+                sim.phaseTime = 0;
+                sim.elasticToastTimer = 2.4;
+                bohrToast.classList.add('visible');
+                quantumToast.classList.add('visible');
+                updateStatePills();
+              }
+            }
+          } else {
+            e.x += e.vx * dt;
+            e.y += e.vy * dt;
+            if (Math.hypot(e.x, e.y) > 2.8) {
+              sim.electron = null;
+            }
+          }
+        }
+
+        // State machine transitions
+        if (sim.phase === 'elastic' && sim.phaseTime > 1.35) {
+          sim.phase = 'idle';
+          sim.phaseTime = 0;
+          sim.autoCooldown = 1.4;
+          updateStatePills();
+        } else if (sim.phase === 'excited' && sim.phaseTime > 0.62) {
+          sim.phase = 'superposition';
+          sim.phaseTime = 0;
+          schedulePhotons();
+          updateStatePills();
+        } else if (sim.phase === 'superposition') {
+          // Launch scheduled wave packets
+          for (let i = sim.pendingEmissions.length - 1; i >= 0; i--) {
+            if (sim.phaseTime >= sim.pendingEmissions[i].delay) {
+              const item = sim.pendingEmissions.splice(i, 1)[0];
+              spawnWavePacket(item.lineId, item.angle);
+            }
+          }
+          if (sim.phaseTime > 0.72) {
+            sim.phase = 'state6p';
+            sim.phaseTime = 0;
+            updateStatePills();
+          }
+        } else if (sim.phase === 'state6p' && sim.phaseTime > 0.95) {
+          sim.phase = 'relaxing';
+          sim.phaseTime = 0;
+          sim.activeLevel = '6S';
+          sim.activeTransitions = [];
+          updateStatePills();
+        } else if (sim.phase === 'relaxing' && sim.phaseTime > 0.55) {
+          sim.phase = 'idle';
+          sim.phaseTime = 0;
+          sim.autoCooldown = 1.35;
+          updateStatePills();
+        } else if (sim.phase === 'idle' && sim.autoStream) {
+          sim.autoCooldown -= dt;
+          if (sim.autoCooldown <= 0) {
+            fireIncidentElectron();
+          }
+        }
+
+        // Update propagating wave-packet photons
+        for (let i = sim.photons.length - 1; i >= 0; i--) {
+          const p = sim.photons[i];
+          p.age += dt;
+          p.dist += p.speed * dt;
+          p.phase += dt * 16.0;
+          if (p.dist > 1.95) {
+            p.alpha = Math.max(0, 1 - (p.dist - 1.95) / 0.65);
+          }
+          if (p.dist > 2.65) {
+            sim.photons.splice(i, 1);
+          }
+        }
+      }
+
+      // =========================================================================
+      // 6. SHARED DRAWING HELPERS (WAVE-PACKET PHOTONS & INCIDENT ELECTRON)
+      // =========================================================================
+      function drawWavePacket(ctx, cx, cy, scale, photon) {
+        const { line, angle, dist, phase, alpha } = photon;
+        if (alpha <= 0.01) return;
+
+        const px = cx + Math.cos(angle) * dist * scale;
+        const py = cy + Math.sin(angle) * dist * scale;
+
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(angle);
+        ctx.globalAlpha = alpha;
+
+        // Wave-packet parameters in pixels
+        const halfLen = Math.max(36, scale * 0.36);
+        const sigma = halfLen * 0.44;
+        const amp = Math.max(7, scale * 0.078);
+        const k = line.k * (120 / Math.max(90, scale)); // keep wave count crisp across screen sizes
+
+        // Optional Gaussian Envelope
+        if (sim.showEnvelopes) {
+          ctx.save();
+          ctx.strokeStyle = `rgba(${line.rgb[0]}, ${line.rgb[1]}, ${line.rgb[2]}, 0.34)`;
+          ctx.lineWidth = 1;
+          ctx.setLineDash([3, 3]);
+
+          for (const sign of [1, -1]) {
+            ctx.beginPath();
+            for (let u = -halfLen; u <= halfLen; u += 3) {
+              const env = amp * Math.exp(-Math.pow(u / sigma, 2));
+              if (u === -halfLen) ctx.moveTo(u, sign * env);
+              else ctx.lineTo(u, sign * env);
+            }
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // Glowing sinusoidal wave packet: y(u) = A * exp(-(u/sigma)^2) * sin(k*u - phase)
+        ctx.beginPath();
+        for (let u = -halfLen; u <= halfLen; u += 1.5) {
+          const env = Math.exp(-Math.pow(u / sigma, 2));
+          const y = amp * env * Math.sin(k * u - phase);
+          if (u === -halfLen) ctx.moveTo(u, y);
+          else ctx.lineTo(u, y);
+        }
+
+        ctx.shadowColor = line.color;
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = line.color;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // Bright white-tinted core wave
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+
+        // Leading propagation arrowhead + glow
+        const tipX = halfLen + 6;
+        ctx.fillStyle = line.color;
+        ctx.shadowColor = line.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(tipX + 6, 0);
+        ctx.lineTo(tipX - 3, -4);
+        ctx.lineTo(tipX - 1, 0);
+        ctx.lineTo(tipX - 3, 4);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+
+        // Floating wavelength label (kept upright)
+        if (sim.showLabels) {
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.95;
+          ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+          const lx = px - Math.sin(angle) * 18;
+          const ly = py + Math.cos(angle) * 18 - 6;
+          ctx.fillStyle = 'rgba(9, 13, 22, 0.75)';
+          const textW = ctx.measureText(line.label).width;
+          ctx.beginPath();
+          ctx.roundRect(lx - textW / 2 - 5, ly - 10, textW + 10, 15, 4);
+          ctx.fill();
+          ctx.fillStyle = line.color;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(line.label, lx, ly - 2.5);
+          ctx.restore();
+        }
+      }
+
+      function drawIncidentElectron(ctx, cx, cy, scale) {
+        if (!sim.electron) return;
+        const e = sim.electron;
+        const ex = cx + e.x * scale;
+        const ey = cy + e.y * scale;
+
+        // Speed trail
+        if (e.trail.length > 1) {
+          for (let i = 1; i < e.trail.length; i++) {
+            const t = i / e.trail.length;
+            const p0 = e.trail[i - 1];
+            const p1 = e.trail[i];
+            ctx.beginPath();
+            ctx.moveTo(cx + p0.x * scale, cy + p0.y * scale);
+            ctx.lineTo(cx + p1.x * scale, cy + p1.y * scale);
+            ctx.strokeStyle = e.elastic
+              ? `rgba(245, 158, 11, ${t * 0.65})`
+              : `rgba(56, 189, 248, ${t * 0.75})`;
+            ctx.lineWidth = 1.2 + t * 3.0;
+            ctx.stroke();
+          }
+        }
+
+        // Glowing electron core
+        const color = e.elastic ? '#fbbf24' : '#38bdf8';
+        ctx.save();
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath();
+        ctx.arc(ex, ey, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+
+        // Label
+        if (sim.showLabels) {
+          ctx.save();
+          ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.fillStyle = e.elastic ? '#fde68a' : '#7dd3fc';
+          ctx.textAlign = 'center';
+          const tag = e.scattered
+            ? `e⁻ (${e.energy.toFixed(1)} eV)`
+            : `e⁻ ${e.energy.toFixed(1)} eV`;
+          ctx.fillText(tag, ex, ey - 12);
+          ctx.restore();
+        }
+      }
+
+      // =========================================================================
+      // 7. LEFT CANVAS: BOHR MODEL VISUALIZATION
+      // =========================================================================
+      function renderBohr() {
+        const size = canvasSizes.get(bohrCanvas);
+        if (!size) return;
+        const { w, h, dpr } = size;
+        const ctx = bohrCtx;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w * 0.48;
+        const cy = h * 0.52;
+        const scale = Math.min(w, h) * 0.39;
+
+        // Subtle lab grid background
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.045)';
+        ctx.lineWidth = 1;
+        const step = 32;
+        for (let x = cx % step; x < w; x += step) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = cy % step; y < h; y += step) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        // Impact flash halo
+        if (sim.impactFlash > 0) {
+          const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, scale * 1.15);
+          grad.addColorStop(0, `rgba(56, 189, 248, ${sim.impactFlash * 0.35})`);
+          grad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, scale * 1.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Faint inner Hg core shells (n=1..5)
+        const innerShells = [0.16, 0.24, 0.32, 0.40];
+        for (const r of innerShells) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * scale, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.11)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
+        // Outer valence shells: 6s, 6p, 7s
+        const shells = [
+          { id: '6S', r: 0.56, label: '6s (Ground)', active: sim.phase === 'idle' || sim.phase === 'approaching' || sim.phase === 'elastic' || sim.phase === 'relaxing', color: '#38bdf8' },
+          { id: '6P', r: 0.74, label: '6p (Triplet)', active: sim.phase === 'state6p' || sim.phase === 'superposition', color: '#4f6bff' },
+          { id: '7S', r: 0.94, label: '7s (7.73 eV)', active: sim.phase === 'excited' || sim.phase === 'superposition', color: '#f472b6' }
+        ];
+
+        for (const s of shells) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, s.r * scale, 0, Math.PI * 2);
+          ctx.strokeStyle = s.active ? s.color : 'rgba(148, 163, 184, 0.24)';
+          ctx.lineWidth = s.active ? 1.8 : 1.1;
+          if (!s.active) ctx.setLineDash([4, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          if (sim.showLabels) {
+            ctx.font = '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.fillStyle = s.active ? s.color : 'rgba(148, 163, 184, 0.58)';
+            ctx.textAlign = 'left';
+            ctx.fillText(s.label, cx + 6, cy - s.r * scale + 12);
+          }
+        }
+
+        // Hg Nucleus (Z=80)
+        const nucGrad = ctx.createRadialGradient(cx - 2, cy - 2, 2, cx, cy, 15);
+        nucGrad.addColorStop(0, '#f8fafc');
+        nucGrad.addColorStop(0.45, '#94a3b8');
+        nucGrad.addColorStop(1, '#334155');
+        ctx.save();
+        ctx.shadowColor = 'rgba(148, 163, 184, 0.45)';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = nucGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = '#090d16';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Hg', cx, cy);
+
+        // Orbiting Hg Valence Electron
+        const vx = cx + Math.cos(sim.bohrAngle) * sim.bohrRadiusNorm * scale;
+        const vy = cy + Math.sin(sim.bohrAngle) * sim.bohrRadiusNorm * scale;
+        const vColor = sim.phase === 'excited' ? '#f472b6' : (sim.phase === 'state6p' ? '#22ff77' : '#38bdf8');
+
+        ctx.save();
+        ctx.shadowColor = vColor;
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(vx, vy, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = vColor;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.restore();
+
+        // Draw incident electron & emitted wave-packet photons
+        drawIncidentElectron(ctx, cx, cy, scale);
+        for (const p of sim.photons) {
+          drawWavePacket(ctx, cx, cy, scale, p);
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 8. RIGHT CANVAS: QUANTUM "ELECTRON CLOUD" PROBABILITY DENSITY
+      // =========================================================================
+      function renderQuantum() {
+        const size = canvasSizes.get(quantumCanvas);
+        if (!size) return;
+        const { w, h, dpr } = size;
+        const ctx = quantumCtx;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w * 0.48;
+        const cy = h * 0.52;
+        const scale = Math.min(w, h) * 0.39;
+
+        // Subtle radial reference rings
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.05)';
+        ctx.lineWidth = 1;
+        for (const r of [0.35, 0.70, 1.05]) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * scale, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Determine orbital weights for smooth visual transitions
+        let w6s = 1, w7s = 0, w6p = 0, dipoleOsc = 0;
+        if (sim.phase === 'excited') {
+          const t = Math.min(1, sim.phaseTime / 0.22);
+          w6s = 1 - t;
+          w7s = t;
+        } else if (sim.phase === 'superposition') {
+          const t = Math.min(1, sim.phaseTime / 0.72);
+          w6s = 0;
+          w7s = 1 - t;
+          w6p = t;
+          dipoleOsc = Math.sin(sim.phaseTime * 26) * Math.sin(t * Math.PI);
+        } else if (sim.phase === 'state6p') {
+          w6s = 0; w7s = 0; w6p = 1;
+        } else if (sim.phase === 'relaxing') {
+          const t = Math.min(1, sim.phaseTime / 0.55);
+          w6p = 1 - t;
+          w6s = t;
+        }
+
+        // 1) Volumetric layered radial gradients for |ψ(r,θ)|²
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+
+        // Spherical 6s / 7s volumetric cloud with visible radial node rings
+        const sphWeight = w6s + w7s;
+        if (sphWeight > 0.01) {
+          const maxR = (0.68 * w6s + 1.02 * w7s) * scale;
+          const shiftX = Math.cos(sim.pOrbitalAngle) * dipoleOsc * scale * 0.16;
+          const shiftY = Math.sin(sim.pOrbitalAngle) * dipoleOsc * scale * 0.16;
+
+          const grad = ctx.createRadialGradient(cx + shiftX, cy + shiftY, 2, cx + shiftX, cy + shiftY, maxR);
+          const col = w7s > 0.5 ? [232, 121, 249] : [56, 189, 248];
+          grad.addColorStop(0.0, `rgba(${col[0]}, ${col[1]}, ${col[2]}, ${0.52 * sphWeight})`);
+          grad.addColorStop(0.22, `rgba(${col[0]}, ${col[1]}, ${col[2]}, ${0.08 * sphWeight})`); // radial node 1
+          grad.addColorStop(0.42, `rgba(${col[0]}, ${col[1]}, ${col[2]}, ${0.36 * sphWeight})`);
+          grad.addColorStop(0.60, `rgba(${col[0]}, ${col[1]}, ${col[2]}, ${0.05 * sphWeight})`); // radial node 2
+          grad.addColorStop(0.78, `rgba(${col[0]}, ${col[1]}, ${col[2]}, ${0.26 * sphWeight})`);
+          grad.addColorStop(1.0, `rgba(${col[0]}, ${col[1]}, ${col[2]}, 0)`);
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx + shiftX, cy + shiftY, maxR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 6p Dumbbell volumetric lobes (two-lobed p-orbital)
+        if (w6p > 0.01) {
+          const lobeDist = 0.44 * scale;
+          const lobeR = 0.46 * scale;
+          const ang = sim.pOrbitalAngle;
+
+          for (const sign of [-1, 1]) {
+            const oscBoost = 1 + sign * dipoleOsc * 0.25;
+            const lx = cx + Math.cos(ang) * lobeDist * sign;
+            const ly = cy + Math.sin(ang) * lobeDist * sign;
+            const grad = ctx.createRadialGradient(lx, ly, 2, lx, ly, lobeR * oscBoost);
+            grad.addColorStop(0.0, `rgba(79, 107, 255, ${0.55 * w6p})`);
+            grad.addColorStop(0.45, `rgba(34, 255, 119, ${0.24 * w6p})`);
+            grad.addColorStop(1.0, 'rgba(79, 107, 255, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(lx, ly, lobeR * oscBoost, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+
+        // 2) Dense shimmering probability-sample dots
+        const tNow = sim.time;
+        for (let i = 0; i < CLOUD_DOT_COUNT; i++) {
+          const d = cloudDots[i];
+          const shimmer = 0.45 + 0.55 * Math.sin(tNow * d.speed * 3.2 + d.phase);
+
+          // Compute radial position for spherical s-orbitals (with nodal gaps)
+          let rSph;
+          if (d.ringBand < 0.22) {
+            rSph = (0.06 + d.u * 0.14) * scale;
+          } else if (d.ringBand < 0.58) {
+            rSph = (0.28 + d.u * 0.22) * scale;
+          } else {
+            rSph = (0.62 + d.u * 0.32) * scale;
+          }
+          const sphScale = 0.68 * w6s + 1.02 * w7s;
+          const xSph = cx + Math.cos(d.theta + tNow * 0.08) * rSph * sphScale;
+          const ySph = cy + Math.sin(d.theta + tNow * 0.08) * rSph * sphScale;
+
+          // Compute position for 6p dumbbell orbital (|cos(theta - axis)|^2)
+          const relAng = d.theta - sim.pOrbitalAngle;
+          const cosA = Math.cos(relAng);
+          const lobeFactor = Math.abs(cosA);
+          const rP = (0.14 + Math.pow(d.u, 0.65) * 0.78) * lobeFactor * scale;
+          const xP = cx + Math.cos(d.theta) * rP;
+          const yP = cy + Math.sin(d.theta) * rP;
+
+          // Blend position + oscillating dipole interference
+          const dx = xSph * sphWeight + xP * w6p + Math.cos(sim.pOrbitalAngle) * dipoleOsc * scale * 0.12;
+          const dy = ySph * sphWeight + yP * w6p + Math.sin(sim.pOrbitalAngle) * dipoleOsc * scale * 0.12;
+
+          // Color blend
+          let rCol = 56, gCol = 189, bCol = 248;
+          if (w7s > 0.35) { rCol = 232; gCol = 121; bCol = 249; }
+          else if (w6p > 0.35) { rCol = 110; gCol = 231; bCol = 183; }
+
+          const alpha = shimmer * (0.32 + 0.45 * (w6p > 0.5 ? lobeFactor : 1));
+          ctx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(dx, dy, d.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Tiny bright Hg nucleus dot at center
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Orbital notation label
+        if (sim.showLabels) {
+          ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.fillStyle = 'rgba(203, 213, 225, 0.72)';
+          ctx.textAlign = 'center';
+          const note = sim.phase === 'excited'
+            ? '|ψ₇ₛ(r)|²  (Expanded Radial Nodes)'
+            : sim.phase === 'superposition'
+              ? '|c₁ψ₇ₛ + c₂ψ₆ₚ|²  (Oscillating Dipole)'
+              : sim.phase === 'state6p'
+                ? '|ψ₆ₚ(r,θ)|²  (Two-Lobed p-Orbital)'
+                : '|ψ₆ₛ(r)|²  (Spherically Symmetric)';
+          ctx.fillText(note, cx, h - 16);
+        }
+
+        // Draw synchronized incident electron & emitted wave-packet photons
+        drawIncidentElectron(ctx, cx, cy, scale);
+        for (const p of sim.photons) {
+          drawWavePacket(ctx, cx, cy, scale, p);
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 9. BOTTOM-LEFT: MINI Hg ENERGY LEVEL DIAGRAM
+      // =========================================================================
+      function renderEnergyDiagram() {
+        const size = canvasSizes.get(energyCanvas);
+        if (!size) return;
+        const { w, h, dpr } = size;
+        const ctx = energyCtx;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const padL = 56, padR = 20, padT = 14, padB = 14;
+        const plotH = h - padT - padB;
+        const maxEv = 8.4;
+        const yOf = (ev) => padT + plotH * (1 - ev / maxEv);
+
+        const levels = [
+          { id: '7S',  ev: 7.73, label: '7³S₁', sub: '7.73 eV', x1: padL + 10, x2: w - padR - 10, color: '#f472b6' },
+          { id: '6P2', ev: 5.46, label: '6³P₂', sub: '5.46 eV', x1: padL + 10, x2: w - padR - 10, color: '#22ff77' },
+          { id: '6P1', ev: 4.89, label: '6³P₁', sub: '4.89 eV', x1: padL + 10, x2: w - padR - 10, color: '#4f6bff' },
+          { id: '6P0', ev: 4.67, label: '6³P₀', sub: '4.67 eV', x1: padL + 10, x2: w - padR - 10, color: '#a855f7' },
+          { id: '6S',  ev: 0.00, label: '6¹S₀', sub: '0.00 eV', x1: padL + 10, x2: w - padR - 10, color: '#38bdf8' }
+        ];
+
+        // Draw energy levels
+        for (const lv of levels) {
+          const y = yOf(lv.ev);
+          const isActive = sim.activeLevel === lv.id;
+
+          ctx.save();
+          if (isActive) {
+            ctx.shadowColor = lv.color;
+            ctx.shadowBlur = 10;
+          }
+          ctx.strokeStyle = isActive ? lv.color : 'rgba(148, 163, 184, 0.35)';
+          ctx.lineWidth = isActive ? 2.5 : 1.2;
+          ctx.beginPath();
+          ctx.moveTo(lv.x1, y);
+          ctx.lineTo(lv.x2, y);
+          ctx.stroke();
+          ctx.restore();
+
+          // Left label
+          ctx.font = (isActive ? '700 ' : '500 ') + '10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.fillStyle = isActive ? lv.color : '#94a3b8';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(lv.label, lv.x1 - 8, y);
+
+          // Right eV label
+          ctx.font = '500 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.fillStyle = isActive ? '#f1f5f9' : '#64748b';
+          ctx.textAlign = 'left';
+          ctx.fillText(lv.sub, lv.x2 + 6, y);
+        }
+
+        // Excitation arrow (6S -> 7S)
+        const exX = padL + 34;
+        const exActive = sim.phase === 'excited';
+        ctx.strokeStyle = exActive ? '#38bdf8' : 'rgba(56, 189, 248, 0.28)';
+        ctx.lineWidth = exActive ? 2.2 : 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(exX, yOf(0));
+        ctx.lineTo(exX, yOf(7.73) + 4);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // Up arrowhead
+        ctx.fillStyle = exActive ? '#38bdf8' : 'rgba(56, 189, 248, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(exX, yOf(7.73));
+        ctx.lineTo(exX - 3.5, yOf(7.73) + 6);
+        ctx.lineTo(exX + 3.5, yOf(7.73) + 6);
+        ctx.closePath();
+        ctx.fill();
+
+        // Downward emission transition arrows (7S -> 6P2, 6P1, 6P0)
+        const transitions = [
+          { id: '546', ev: 5.46, xFrac: 0.42, color: '#22ff77', txt: '546' },
+          { id: '436', ev: 4.89, xFrac: 0.62, color: '#4f6bff', txt: '436' },
+          { id: '405', ev: 4.67, xFrac: 0.82, color: '#a855f7', txt: '405' }
+        ];
+
+        for (const tr of transitions) {
+          const tx = padL + (w - padL - padR) * tr.xFrac;
+          const yTop = yOf(7.73);
+          const yBot = yOf(tr.ev);
+          const active = sim.activeTransitions.includes(tr.id);
+
+          ctx.save();
+          if (active) {
+            ctx.shadowColor = tr.color;
+            ctx.shadowBlur = 10;
+          }
+          ctx.strokeStyle = active ? tr.color : 'rgba(148, 163, 184, 0.25)';
+          ctx.lineWidth = active ? 2.4 : 1.2;
+          ctx.beginPath();
+          ctx.moveTo(tx, yTop);
+          ctx.lineTo(tx, yBot - 4);
+          ctx.stroke();
+
+          ctx.fillStyle = active ? tr.color : 'rgba(148, 163, 184, 0.3)';
+          ctx.beginPath();
+          ctx.moveTo(tx, yBot);
+          ctx.lineTo(tx - 3.5, yBot - 6);
+          ctx.lineTo(tx + 3.5, yBot - 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 10. BOTTOM-RIGHT: LIVE MERCURY VISIBLE EMISSION SPECTRUM
+      // =========================================================================
+      function renderSpectrum() {
+        const size = canvasSizes.get(spectrumCanvas);
+        if (!size) return;
+        const { w, h, dpr } = size;
+        const ctx = spectrumCtx;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const padX = 14;
+        const barTop = 10;
+        const barH = h - 34;
+        const barW = w - padX * 2;
+        const minNm = 380, maxNm = 700;
+        const xOf = (nm) => padX + ((nm - minNm) / (maxNm - minNm)) * barW;
+
+        // Dark spectrometer trough
+        ctx.fillStyle = '#050811';
+        ctx.beginPath();
+        ctx.roundRect(padX, barTop, barW, barH, 6);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Subtle faint rainbow reference strip at bottom of trough
+        const rb = ctx.createLinearGradient(padX, 0, padX + barW, 0);
+        rb.addColorStop(0.00, 'rgba(139, 92, 246, 0.16)');
+        rb.addColorStop(0.18, 'rgba(79, 107, 255, 0.16)');
+        rb.addColorStop(0.35, 'rgba(34, 211, 238, 0.14)');
+        rb.addColorStop(0.52, 'rgba(34, 255, 119, 0.16)');
+        rb.addColorStop(0.68, 'rgba(250, 204, 21, 0.14)');
+        rb.addColorStop(0.85, 'rgba(249, 115, 22, 0.14)');
+        rb.addColorStop(1.00, 'rgba(239, 68, 68, 0.14)');
+        ctx.fillStyle = rb;
+        ctx.fillRect(padX + 1, barTop + barH - 5, barW - 2, 4);
+
+        // Characteristic Hg spectral lines lighting up on emission
+        for (const id of ['405', '436', '546']) {
+          const line = SPECTRAL_LINES[id];
+          const x = xOf(line.wavelength);
+          const glow = sim.spectrumGlow[id];
+
+          // Soft vertical bloom
+          const gGrad = ctx.createLinearGradient(x - 16, 0, x + 16, 0);
+          gGrad.addColorStop(0, `rgba(${line.rgb[0]}, ${line.rgb[1]}, ${line.rgb[2]}, 0)`);
+          gGrad.addColorStop(0.5, `rgba(${line.rgb[0]}, ${line.rgb[1]}, ${line.rgb[2]}, ${glow * 0.55})`);
+          gGrad.addColorStop(1, `rgba(${line.rgb[0]}, ${line.rgb[1]}, ${line.rgb[2]}, 0)`);
+          ctx.fillStyle = gGrad;
+          ctx.fillRect(x - 16, barTop + 1, 32, barH - 2);
+
+          // Crisp spectral line
+          ctx.fillStyle = `rgba(${line.rgb[0]}, ${line.rgb[1]}, ${line.rgb[2]}, ${0.35 + glow * 0.65})`;
+          ctx.fillRect(x - 1.5, barTop + 1, 3, barH - 2);
+
+          if (glow > 0.4) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${(glow - 0.3) * 0.9})`;
+            ctx.fillRect(x - 0.6, barTop + 2, 1.2, barH - 4);
+          }
+        }
+
+        // Wavelength axis ticks
+        ctx.font = '500 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = '#64748b';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        for (let nm = 400; nm <= 700; nm += 50) {
+          const x = xOf(nm);
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.3)';
+          ctx.fillRect(x - 0.5, barTop + barH, 1, 4);
+          ctx.fillStyle = '#64748b';
+          ctx.fillText(nm + ' nm', x, barTop + barH + 6);
+        }
+
+        ctx.restore();
+      }
+
+      // =========================================================================
+      // 11. UI EVENT LISTENERS
+      // =========================================================================
+      fireBtn.addEventListener('click', () => {
+        fireIncidentElectron();
+      });
+
+      autoBtn.addEventListener('click', () => {
+        sim.autoStream = !sim.autoStream;
+        autoBtn.textContent = sim.autoStream ? 'Auto-Stream: ON' : 'Auto-Stream: OFF';
+        autoBtn.classList.toggle('active', sim.autoStream);
+        autoBtn.setAttribute('aria-pressed', String(sim.autoStream));
+        if (sim.autoStream && sim.phase === 'idle') sim.autoCooldown = 0.25;
+      });
+
+      pauseBtn.addEventListener('click', () => {
+        sim.paused = !sim.paused;
+        pauseBtn.textContent = sim.paused ? 'Resume' : 'Pause';
+        pauseBtn.classList.toggle('active', sim.paused);
+        pauseBtn.setAttribute('aria-pressed', String(sim.paused));
+      });
+
+      modeSelect.addEventListener('change', (e) => {
+        sim.emissionMode = e.target.value;
+      });
+
+      energySlider.addEventListener('input', (e) => {
+        sim.incidentEnergy = parseFloat(e.target.value);
+        energyVal.textContent = sim.incidentEnergy.toFixed(1) + ' eV';
+        energyVal.classList.toggle('below-thresh', sim.incidentEnergy < THRESHOLD_EV);
+      });
+
+      speedSlider.addEventListener('input', (e) => {
+        sim.speed = parseFloat(e.target.value);
+        speedVal.textContent = sim.speed.toFixed(1) + 'x';
+      });
+
+      labelsBtn.addEventListener('click', () => {
+        sim.showLabels = !sim.showLabels;
+        labelsBtn.classList.toggle('active', sim.showLabels);
+        labelsBtn.setAttribute('aria-pressed', String(sim.showLabels));
+      });
+
+      envelopesBtn.addEventListener('click', () => {
+        sim.showEnvelopes = !sim.showEnvelopes;
+        envelopesBtn.classList.toggle('active', sim.showEnvelopes);
+        envelopesBtn.setAttribute('aria-pressed', String(sim.showEnvelopes));
+      });
+
+      viewBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const view = btn.dataset.view;
+          sim.viewMode = view;
+          viewBtns.forEach((b) => {
+            const active = b.dataset.view === view;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+
+          bohrCard.classList.toggle('hidden', view === 'quantum');
+          quantumCard.classList.toggle('hidden', view === 'bohr');
+          stageGrid.classList.toggle('single-view', view !== 'both');
+          resizeAllCanvases();
+        });
+      });
+
+      // =========================================================================
+      // 12. MAIN ANIMATION LOOP (60fps)
+      // =========================================================================
+      let lastTime = 0;
+      function loop(timestamp) {
+        if (!lastTime) lastTime = timestamp;
+        const rawDt = Math.min((timestamp - lastTime) / 1000, 0.05);
+        lastTime = timestamp;
+
+        if (!sim.paused) {
+          updateSimulation(rawDt * sim.speed);
+        }
+
+        if (sim.viewMode !== 'quantum') renderBohr();
+        if (sim.viewMode !== 'bohr') renderQuantum();
+        renderEnergyDiagram();
+        renderSpectrum();
+
+        requestAnimationFrame(loop);
+      }
+
+      // Initialize on load
+      const embedded = new URLSearchParams(location.search).has('embed');
+      if (embedded) {
+        document.body.classList.add('embedded');
+        sim.autoStream=false;
+        Array.from(viewBtns).find(btn=>btn.dataset.view==='bohr').click();
+        window.addEventListener('message', event=>{
+          if(event.source!==parent || event.origin!==location.origin || event.data!=='left-tube-discharge')return;
+          if(sim.phase==='approaching')return;
+          fireIncidentElectron();
+        });
+      }
+      window.addEventListener('load', () => {
+        resizeAllCanvases();
+        updateStatePills();
+        requestAnimationFrame(loop);
+      });
+    })();
+  </script>
+</body>
+</html>
