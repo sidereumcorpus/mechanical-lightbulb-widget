@@ -494,6 +494,8 @@ body.embedded{background:color-mix(in srgb,CanvasText 7%,Canvas);color:CanvasTex
 .embedded .view-btn{font-family:system-ui;color:CanvasText}
 .embedded .view-btn.active{background:var(--accent-cyan);color:light-dark(white,#052324)}
 .embedded .canvas-header{font-family:system-ui}
+body.embedded .canvas-card{background:#232323}
+body.embedded .canvas-title,body.embedded .state-pill{background:#292929}
 </style>
 </head>
 <body>
@@ -513,8 +515,8 @@ body.embedded{background:color-mix(in srgb,CanvasText 7%,Canvas);color:CanvasTex
 
       <div class="view-toggle" role="tablist" aria-label="Visualization View Mode">
         <button class="view-btn active" data-view="both" role="tab" aria-selected="true">Side-by-Side</button>
-        <button class="view-btn" data-view="bohr" role="tab" aria-selected="false">Bohr Only</button>
-        <button class="view-btn" data-view="quantum" role="tab" aria-selected="false">Quantum Cloud Only</button>
+        <button class="view-btn" data-view="bohr" role="tab" aria-selected="false">Bohr</button>
+        <button class="view-btn" data-view="quantum" role="tab" aria-selected="false">Quantum cloud</button>
       </div>
     </header>
 
@@ -1264,7 +1266,7 @@ body.embedded{background:color-mix(in srgb,CanvasText 7%,Canvas);color:CanvasTex
         ctx.restore();
 
         ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-        ctx.fillStyle = '#090d16';
+        ctx.fillStyle = embedded ? '#232323' : '#090d16';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('Hg', cx, cy);
@@ -1734,7 +1736,7 @@ body.embedded{background:color-mix(in srgb,CanvasText 7%,Canvas);color:CanvasTex
         const rawDt = Math.min((timestamp - lastTime) / 1000, 0.05);
         lastTime = timestamp;
 
-        if (!sim.paused) {
+        if (!sim.paused && !embedded) {
           updateSimulation(rawDt * sim.speed);
         }
 
@@ -1753,9 +1755,22 @@ body.embedded{background:color-mix(in srgb,CanvasText 7%,Canvas);color:CanvasTex
         sim.autoStream=false;
         Array.from(viewBtns).find(btn=>btn.dataset.view==='bohr').click();
         window.addEventListener('message', event=>{
-          if(event.source!==parent || event.origin!==location.origin || event.data!=='left-tube-discharge')return;
-          if(sim.phase==='approaching')return;
-          fireIncidentElectron();
+          if(event.source!==parent || event.origin!==location.origin || !event.data)return;
+          const {type,dt}=event.data;
+          // Stretch atomic events relative to the tube; both use the parent clock.
+          if(type==='clock'&&Number.isFinite(dt)){
+            const step=Math.max(0,Math.min(.05,dt));
+            for(let i=0;i<6;i++)updateSimulation(step);
+          }
+          if(type==='approach')fireIncidentElectron();
+          if(type==='emit'){
+            sim.electron=null;
+            sim.phase='superposition';
+            sim.phaseTime=0;
+            sim.activeLevel='7S';
+            schedulePhotons();
+            updateStatePills();
+          }
         });
       }
       window.addEventListener('load', () => {
