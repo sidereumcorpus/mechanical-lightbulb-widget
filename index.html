@@ -69,7 +69,7 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 @media(min-width:1001px){[data-view="all"] #zoomLeaders{display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;background:none;pointer-events:none;z-index:2}}
 #zoomLeaders path{fill:none;stroke:#86dce4;stroke-width:1.5}
 [data-view="all"] #s1,[data-view="all"] #s3{aspect-ratio:112/68}
-#atomicWidget{display:none;width:100%;height:305px;border:0;border-radius:10px}
+#atomicWidget{display:none;width:100%;height:330px;border:0;border-radius:10px;background:var(--muted)}
 [data-view="all"] #atomicWidget{display:block}
 [data-view="all"] #s3{display:none}
 </style></head><body><main>
@@ -119,7 +119,7 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 <section data-s="3">
 <h2>4 · An inelastic collision excites neon</h2>
 <p>Atoms accept only particular amounts of internal energy. Below the gap, the electron bounces off; above it, excitation is possible and the electron keeps the remainder.</p>
-<div id="zoomEvent" class="overview-cue"></div><iframe id="atomicWidget" title="Mercury atom: Bohr and Schrödinger quantum models" src="mercury-atom.html?embed"></iframe><svg id="s3" viewBox="0 0 360 200" role="img" aria-label="Electron colliding with a neon atom"></svg>
+<div id="zoomEvent" class="overview-cue"></div><iframe id="atomicWidget" title="Mercury atom: Bohr and Schrödinger quantum models" src="mercury-atom.html?embed=v2"></iframe><svg id="s3" viewBox="0 0 360 200" role="img" aria-label="Electron colliding with a neon atom"></svg>
 <label for="K">Incoming electron energy: <output id="KOut"></output></label><input id="K" type="range" min="0" max="30" step="0.1" value="20">
 <label for="line3">Target upper level (by the line it later emits)</label><select id="line3" class="line"></select>
 <label for="init">Atom starts in</label><select id="init"><option value="g">Ground state</option><option value="s">The line's lower 3s state (already excited)</option></select>
@@ -225,7 +225,7 @@ panels.forEach((panel,i)=>{
  const label=document.createElement('div'), detail=document.createElement('div');
  label.className='overview-title'; label.textContent=title;
  detail.className='overview-cue'; detail.textContent=cue;
- panel.querySelector('svg').before(label,detail);
+ panel.querySelector(i===3?'#atomicWidget':'svg').before(label,detail);
 });
 $('overviewControls').onclick=()=>{
  const shown=report.dataset.controls!=='true';
@@ -308,7 +308,7 @@ function draw0(){
  const anchor=active?.origin;
  const focus={x:-105,y:(surf(-105)-43)/2};
  const box=(width,height)=>[focus.x-width/2,focus.y-height/2,width,height].join(' ');
- const ring=all?`<rect id="tubeZoomRing" x="${focus.x-56}" y="${focus.y-34}" width="112" height="68" rx="8" fill="none" stroke="#86dce4" stroke-width="1.5"/>`:'';
+ const ring=all?`<rect id="tubeZoomRing" transform="rotate(${-S.angle} ${focus.x} ${focus.y})" x="${focus.x-56}" y="${focus.y-34}" width="112" height="68" rx="8" fill="none" stroke="#86dce4" stroke-width="1.5"/>`:'';
  const patch=(side,k)=>{
   const d=side?1:-1, theta=(18+7*k)*Math.PI/180;
   const gx=d*(95+47*Math.cos(theta)),gy=-5-47*Math.sin(theta),lx=d*(87-6*k);
@@ -388,13 +388,13 @@ function draw0(){
    return `<circle class="glow-core" cx="${p.x}" cy="${p.y}" r="${1.6+fade*2.6}" fill="${channel==='hg'?'#9effce':'#ffd094'}" opacity="${fade*(.28+.08*s.sites)}"/>`;
   }).join('');
  }).join('');
- const detailMarkup=`<g clip-path="url(#c)"><path d="M ${pts} L 150 240 H -150 Z" fill="#7c929a"/>${gas}${marks}${sp}<path d="M ${pts}" fill="none" stroke="#c3dbe1" stroke-width=".7"/></g>`;
- $('s0').innerHTML=`<defs><filter id="tubeBloom" x="-180%" y="-180%" width="460%" height="460%"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="halo"/><feMerge><feMergeNode in="halo"/><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="c"><rect x="-145" y="-55" width="290" height="110" rx="50"/></clipPath></defs><g transform="translate(180 108) rotate(${S.angle})"><rect x="-145" y="-55" width="290" height="110" rx="50" style="fill:var(--tube-interior,Canvas)"/><g clip-path="url(#c)"><g id="sharedTubeDetail"><path d="M ${pts} L 150 240 H -150 Z" fill="#7c929a"/>${gas}${marks}${sp}<path d="M ${pts}" fill="none" stroke="#c3dbe1" stroke-width=".7"/></g>${ring}</g><rect x="-145" y="-55" width="290" height="110" rx="50" fill="none" style="stroke:var(--tube-edge,CanvasText)" stroke-opacity=".48" stroke-width="2"/></g><g id="sharedPhotonPaths">${photons}</g>${all?`<path d="M-53 ${detectorY()}H413" stroke="var(--accent)" stroke-dasharray="5 4"/>`:``}`+txt(12,215,hasNeon?'Gas: Hg vapor + Ne · Liquid: Hg':'Gas: Hg vapor · Liquid: Hg')+txt(348,215,'Discharges: '+S.n,'end');
+ const detailMarkup=`<g clip-path="url(#c)"><path d="M ${pts} L 150 240 H -150 Z" fill="#7c929a"/>${gas}${marks}${sp}<path d="M ${pts}" fill="none" stroke="#c3dbe1" stroke-width=".7"/></g><rect x="-145" y="-55" width="290" height="110" rx="50" fill="none" stroke="#a5b4be" stroke-width="1.2"/>`;
+ $('s0').innerHTML=`<defs><filter id="tubeBloom" x="-180%" y="-180%" width="460%" height="460%"><feGaussianBlur in="SourceGraphic" stdDeviation="5" result="halo"/><feMerge><feMergeNode in="halo"/><feMergeNode in="halo"/><feMergeNode in="SourceGraphic"/></feMerge></filter><clipPath id="c"><rect x="-145" y="-55" width="290" height="110" rx="50"/></clipPath></defs><g transform="translate(180 108) rotate(${S.angle})"><rect x="-145" y="-55" width="290" height="110" rx="50" style="fill:var(--tube-interior,Canvas)"/><g clip-path="url(#c)"><g id="sharedTubeDetail"><path d="M ${pts} L 150 240 H -150 Z" fill="#7c929a"/>${gas}${marks}${sp}<path d="M ${pts}" fill="none" stroke="#c3dbe1" stroke-width=".7"/></g></g>${ring}<rect x="-145" y="-55" width="290" height="110" rx="50" fill="none" style="stroke:var(--tube-edge,CanvasText)" stroke-opacity=".48" stroke-width="2"/></g><g id="sharedPhotonPaths">${photons}</g>${all?`<path d="M-53 ${detectorY()}H413" stroke="var(--accent)" stroke-dasharray="5 4"/>`:``}`+txt(12,215,hasNeon?'Gas: Hg vapor + Ne · Liquid: Hg':'Gas: Hg vapor · Liquid: Hg')+txt(348,215,'Discharges: '+S.n,'end');
  if(all){
   $('s1').setAttribute('viewBox',box(112,68));
   $('s3').setAttribute('viewBox',box(46,28));
   const sharedLight=`<g transform="rotate(${-S.angle}) translate(-180 -108)">${photons}</g>`;
-  $('s1').innerHTML=`${detailMarkup}${sharedLight}<path d="M${focus.x-56} -55H${focus.x+56}" stroke="#a5b4be" stroke-width="1"/><rect id="atomZoomRing" x="${focus.x-23}" y="${focus.y-14}" width="46" height="28" rx="3" fill="none" stroke="#86dce4" stroke-width=".8"/>`;
+  $('s1').innerHTML=`<g transform="rotate(${S.angle} ${focus.x} ${focus.y})">${detailMarkup}${sharedLight}</g><rect id="atomZoomRing" x="${focus.x-23}" y="${focus.y-14}" width="46" height="28" rx="3" fill="none" stroke="#86dce4" stroke-width=".8"/>`;
   if(active&&!active.atomicTriggered){
    active.atomicTriggered=true;
    $('atomicWidget').contentWindow.postMessage('left-tube-discharge',location.origin==='null'?'*':location.origin);
