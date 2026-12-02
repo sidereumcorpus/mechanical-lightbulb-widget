@@ -69,6 +69,9 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 @media(min-width:1001px){[data-view="all"] #zoomLeaders{display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;background:none;pointer-events:none;z-index:2}}
 #zoomLeaders path{fill:none;stroke:#86dce4;stroke-width:1.5}
 [data-view="all"] #s1,[data-view="all"] #s3{aspect-ratio:112/68}
+#atomicWidget{display:none;width:100%;height:305px;border:0;border-radius:10px}
+[data-view="all"] #atomicWidget{display:block}
+[data-view="all"] #s3{display:none}
 </style></head><body><main>
 <h1>The mechanical lightbulb</h1>
 <p class="report-intro">Slosh liquid mercury in a sealed glass tube containing mercury vapor and added low-pressure neon and it flashes, with no battery. Follow the energy from your hand to a photon, and test each step with numbers.</p>
@@ -116,7 +119,7 @@ details{border:1px solid var(--edge);border-radius:8px;padding:8px 12px;margin-t
 <section data-s="3">
 <h2>4 · An inelastic collision excites neon</h2>
 <p>Atoms accept only particular amounts of internal energy. Below the gap, the electron bounces off; above it, excitation is possible and the electron keeps the remainder.</p>
-<div id="zoomEvent" class="overview-cue"></div><svg id="s3" viewBox="0 0 360 200" role="img" aria-label="Electron colliding with a neon atom"></svg>
+<div id="zoomEvent" class="overview-cue"></div><iframe id="atomicWidget" title="Mercury atom: Bohr and Schrödinger quantum models" src="mercury-atom.html?embed"></iframe><svg id="s3" viewBox="0 0 360 200" role="img" aria-label="Electron colliding with a neon atom"></svg>
 <label for="K">Incoming electron energy: <output id="KOut"></output></label><input id="K" type="range" min="0" max="30" step="0.1" value="20">
 <label for="line3">Target upper level (by the line it later emits)</label><select id="line3" class="line"></select>
 <label for="init">Atom starts in</label><select id="init"><option value="g">Ground state</option><option value="s">The line's lower 3s state (already excited)</option></select>
@@ -213,7 +216,7 @@ const overviewLabels=[
  ['The rocking tube','Drag to rock the tube and watch the discharge unfold.'],
  ['Mercury–glass close-up','The ring in the tube marks this view.'],
  ['Electron acceleration','Kinetic energy after each collision in the neon model. Dashed line: excitation threshold.'],
- ['Atomic close-up','The inner ring marks this view.'],
+ ['Mercury atom close-up','A left-side discharge triggers a modeled Hg collision. Choose Bohr or quantum.'],
  ['Photon emission','A downward transition releases a photon with energy equal to the level gap.'],
  ['Spectrometer readout','↓ Visible photons crossing the detector plane']
 ];
@@ -278,7 +281,7 @@ function syncZoomLeaders(){
   path.setAttribute('d',`M${x} ${y} L${targetX} ${targetY}`);
  };
  link('tubeZoomRing','s1',overlay.children[0],false);
- link('atomZoomRing','s3',overlay.children[1],true);
+ link('atomZoomRing','atomicWidget',overlay.children[1],true);
 }
 addEventListener('resize',syncZoomLeaders);
 function draw0(){
@@ -301,11 +304,11 @@ function draw0(){
  const height=(low+high)/2;
  const surf=x=>height+S.slope*x;
  const pts='-150 '+surf(-150)+' L 150 '+surf(150);
- const active=S.sparks.find(spark=>spark.origin);
+ const active=S.sparks.find(spark=>spark.i===0&&spark.origin);
  const anchor=active?.origin;
- const focus={x:anchor?(anchor.gx+anchor.lx)/2:76,y:anchor?(anchor.gy+anchor.ly)/2:(surf(76)-55)/2};
+ const focus={x:-105,y:(surf(-105)-43)/2};
  const box=(width,height)=>[focus.x-width/2,focus.y-height/2,width,height].join(' ');
- const ring=all?`<ellipse id="tubeZoomRing" cx="${focus.x}" cy="${focus.y}" rx="55" ry="34" fill="none" stroke="#86dce4" stroke-width="1.5"/>`:'';
+ const ring=all?`<rect id="tubeZoomRing" x="${focus.x-56}" y="${focus.y-34}" width="112" height="68" rx="8" fill="none" stroke="#86dce4" stroke-width="1.5"/>`:'';
  const patch=(side,k)=>{
   const d=side?1:-1, theta=(18+7*k)*Math.PI/180;
   const gx=d*(95+47*Math.cos(theta)),gy=-5-47*Math.sin(theta),lx=d*(87-6*k);
@@ -391,8 +394,11 @@ function draw0(){
   $('s1').setAttribute('viewBox',box(112,68));
   $('s3').setAttribute('viewBox',box(46,28));
   const sharedLight=`<g transform="rotate(${-S.angle}) translate(-180 -108)">${photons}</g>`;
-  $('s1').innerHTML=`${detailMarkup}${sharedLight}<path d="M${focus.x-56} -55H${focus.x+56}" stroke="#a5b4be" stroke-width="1"/><ellipse id="atomZoomRing" cx="${focus.x}" cy="${focus.y}" rx="23" ry="14" fill="none" stroke="#86dce4" stroke-width=".8"/>`;
-  $('s3').innerHTML=detailMarkup+sharedLight;
+  $('s1').innerHTML=`${detailMarkup}${sharedLight}<path d="M${focus.x-56} -55H${focus.x+56}" stroke="#a5b4be" stroke-width="1"/><rect id="atomZoomRing" x="${focus.x-23}" y="${focus.y-14}" width="46" height="28" rx="3" fill="none" stroke="#86dce4" stroke-width=".8"/>`;
+  if(active&&!active.atomicTriggered){
+   active.atomicTriggered=true;
+   $('atomicWidget').contentWindow.postMessage('left-tube-discharge',location.origin==='null'?'*':location.origin);
+  }
   $('zoomEvent').textContent=collisionView||'Gas atoms in the selected region';
   syncZoomLeaders();
  }
