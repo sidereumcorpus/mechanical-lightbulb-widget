@@ -960,8 +960,23 @@
     @keyframes experiment-enter { from { opacity:0; transform:translateX(var(--slide-direction,20px)); } }
     @keyframes experiment-exit { to { opacity:0; transform:translateX(calc(-1 * var(--slide-direction,20px))); } }
     @media(max-width:650px){
-      .slide-deck{gap:4px}
-      .slide-deck > button{width:28px;padding-inline:4px}
+      #stepView{gap:8px}
+      .step-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:6px}
+      .step-nav button{min-width:0;padding-inline:4px}
+      .slide-deck{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+      .slide-content{grid-column:1 / -1;grid-row:2}
+      .slide-deck > button{grid-row:1;writing-mode:horizontal-tb;width:100%;height:auto}
+      #slideBack{grid-column:1}
+      #slideNext{grid-column:2}
+      #stepView button,#stepView select{min-height:44px}
+      #stepView .step-panel{padding:12px;overflow-wrap:anywhere}
+      #stepView .step-panel .row > .ctrl-field{flex:1 1 125px;max-width:100%}
+      #stepView .ctrl-field:has(select){flex-basis:100%;overflow:hidden;padding:2px}
+      #stepView select{width:100%;min-width:0;max-width:100%;font-size:16px}
+      #stepView .seg-mini{max-width:100%;flex-wrap:wrap}
+      #stepView .fig-head,#stepView .atomic-camera-controls,#stepView .spec-bar{flex-wrap:wrap}
+      #stepView .readout,#stepView .telemetry-strip{overflow-wrap:anywhere}
+      #stepView .collision-energy-track > output{left:calc(50% + 10px)}
     }
     @media print{.slide-deck{display:block}}
 
@@ -1861,7 +1876,10 @@ input[type="range"]:not(#tiltSlider)::-moz-range-thumb{width:17px;height:13px;bo
         transition.finished.then(cleanup,cleanup);
       }
       function showStep(idx) {
+        const stepChanged=idx!==app.step;
         app.step = idx;
+        if(stepChanged && matchMedia('(max-width:650px)').matches && stepNav.getBoundingClientRect().top<0)
+          stepNav.scrollIntoView({block:'start',behavior:'instant'});
         if (app.view !== 'steps') setView('steps');
         document.querySelectorAll('.step-panel').forEach((panel, i) => {
           panel.hidden = i !== idx;
@@ -6842,6 +6860,8 @@ input[type="range"]:not(#tiltSlider)::-moz-range-thumb{width:17px;height:13px;bo
         const maxE = line.species === 'hg' ? 8.1 : 19.3;
         const Y = (ev) => (h - 30) - ((ev - minE) / (maxE - minE)) * (h - 62);
 
+        const lineStart=Math.min(86,w*0.25),lineEnd=Math.min(220,w*0.63);
+        const transitionX=(lineStart+lineEnd)/2;
         const seen = new Set();
         same.forEach((l) => {
           [[l.Eu, l.uName], [l.El, l.lName]].forEach(([ev, name]) => {
@@ -6852,11 +6872,11 @@ input[type="range"]:not(#tiltSlider)::-moz-range-thumb{width:17px;height:13px;bo
             ctx.strokeStyle = sel ? pal.ink : pal.inkSoft;
             ctx.globalAlpha = sel ? 1 : 0.35;
             ctx.lineWidth = sel ? 2.2 : 1;
-            ctx.beginPath(); ctx.moveTo(86, y); ctx.lineTo(220, y); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(lineStart, y); ctx.lineTo(lineEnd, y); ctx.stroke();
             if (sel) {
               ctx.font = '600 10.5px ui-monospace,monospace';
-              ctx.fillStyle = pal.ink; ctx.textAlign = 'right'; ctx.fillText(`${ev.toFixed(2)} eV`, 78, y + 3);
-              ctx.textAlign = 'left'; ctx.fillStyle = pal.inkSoft; ctx.fillText(name, 228, y + 3);
+              ctx.fillStyle = pal.ink; ctx.textAlign = 'right'; ctx.fillText(`${ev.toFixed(2)} eV`, lineStart-6, y + 3);
+              ctx.textAlign = 'left'; ctx.fillStyle = pal.inkSoft; ctx.fillText(name, lineEnd+6, y + 3, Math.max(18,w-lineEnd-10));
             }
           });
         });
@@ -6865,11 +6885,11 @@ input[type="range"]:not(#tiltSlider)::-moz-range-thumb{width:17px;height:13px;bo
         const yHi = Y(line.Eu), yLo = Y(line.El);
         const yDot = yHi + (yLo - yHi) * emissionTransition();
         ctx.strokeStyle = col; ctx.setLineDash([4, 3]);
-        ctx.beginPath(); ctx.moveTo(153, yHi); ctx.lineTo(153, yLo); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(transitionX, yHi); ctx.lineTo(transitionX, yLo); ctx.stroke();
         ctx.setLineDash([]);
 
         ctx.fillStyle = col;
-        ctx.beginPath(); ctx.arc(153, yDot, 5.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(transitionX, yDot, 5.2, 0, Math.PI * 2); ctx.fill();
 
         ctx.font = '500 10.5px ui-monospace,monospace';
         ctx.fillStyle = pal.inkSoft; ctx.textAlign = 'left';
